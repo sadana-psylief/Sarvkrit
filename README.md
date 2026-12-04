@@ -469,7 +469,7 @@ that copy, so that swapping the file for another one in between is not a way in.
 | **⌃⌥−** / **⌃⌥=** | Anywhere | Make smaller or larger |
 | **⌃⌥⌘←** / **⌃⌥⌘→** | Anywhere | Move to the previous or next display |
 | **⌘X** then **⌘V** | Finder | Move files |
-| **⌘⇧C** | Anywhere | Open clipboard history at the cursor |
+| **⌘⇧C** | Anywhere | Open clipboard history at the cursor (rebindable in the Clipboard pane) |
 | **⌃⌥1**–**⌃⌥5** | Anywhere | Paste one of the first five entries directly |
 | **⌘1**–**⌘5** | Clipboard picker | Paste that entry |
 | **↑ / ↓** | Clipboard picker | Move the selection |
