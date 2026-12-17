@@ -224,6 +224,47 @@ tools like this delete the wrong thing. And it waits before offering, then check
 still find the app anywhere: app updates are a delete followed by a replace, and sweeping mid-update
 would destroy the preferences of an app you still have.
 
+#### Open Path
+
+Select a file or folder path anywhere — in a terminal, a chat, an AI's answer — and press **⌃⌥B**.
+It doesn't have to be complete or exact: `Features/AI/Core`, `AIClient.swift:42` or a path with
+another machine's home folder in front are searched for in your known locations (`~/dev`, `~/work`,
+`~/Documents`, `~/Desktop`, `~/Downloads`; editable). Folders open in Finder, files in their usual
+app — except ones that would *run*, like scripts and apps, which are shown in Finder instead. When
+several items match you pick from a menu. The **Open Path** action in Spotlight does the same with
+what you type.
+
+### 🔗 Quick Links
+
+Open an issue or pull request by its number. Set up a link once — a name, and a web address with
+`{id}` where the number goes and optionally `{project}`, such as
+`https://linear.app/acme/issue/{project}-{id}` with default project `ABC` — and then:
+
+- select `ABC-123`, `#123` or a full issue address anywhere and press **⌃⌥L**, and the right link
+  opens (a menu when there are several);
+- or use the **Open Quick Link** action in Spotlight: pick the link, type `123` or `ABC-123`.
+
+The selection is cleaned first, so `(ABC-123),` or `fixes #42.` work as well.
+
+### ✨ AI
+
+Bring your own key: **OpenRouter**, **Anthropic**, **OpenAI**, **Google Gemini**, or any
+**OpenAI-compatible** service by its web address (Groq, Mistral, DeepSeek, or a model on your own Mac
+with Ollama or LM Studio, which needs no key at all). Keys are kept in the Keychain. Saving one turns
+the AI actions on; nothing is sent until you use one.
+
+- **Saved Prompts** — select text anywhere and press a prompt's shortcut; the AI's version replaces
+  your selection. **Proofread** (**⌃⌥P**) ships; add your own, or pick from ready-made ones (Make
+  Shorter, Simple English, More Professional, More Friendly, Translate to English, Bullet Points),
+  each with its own name and shortcut. If anything fails, your text is left exactly as it was.
+- **Custom Prompt** (**⌃⌥A**) — select text, type what to do with it, check the answer, then replace
+  or copy.
+- **Quick Question** (**⌃⌥Q**) — one question, one short answer, in a small window. Nothing is kept.
+
+The selection is read with Accessibility, falling back to a ⌘C that is undone afterwards (and kept
+out of clipboard history). Inside **tmux** the selection lives in tmux, not the terminal, so it is
+read from tmux directly; your clipboard is not touched.
+
 ### 📸 Capture
 
 #### Screenshots
@@ -478,6 +519,11 @@ that copy, so that swapping the file for another one in between is not a way in.
 | **⌥P** | Clipboard picker | Pin or unpin |
 | **⌥⌫** | Clipboard picker | Delete that entry |
 | **Esc** | Clipboard picker | Close |
+| **⌃⌥B** | Anywhere | Open the file or folder path in the selection |
+| **⌃⌥L** | Anywhere | Open the issue or pull request in the selection |
+| **⌃⌥P** | Anywhere | Proofread the selection (Saved Prompts) |
+| **⌃⌥A** | Anywhere | Custom Prompt on the selection |
+| **⌃⌥Q** | Anywhere | Quick Question |
 | **⌃⇧A** | Anywhere | Capture an area |
 | **⌃⇧W** | Anywhere | Capture a window |
 | **⌃⇧F** | Anywhere | Capture the screen |
@@ -556,7 +602,13 @@ two separate grants.
 ## Privacy
 
 Clipboard history is kept on your Mac, in `~/Library/Application Support/Sarvkrit/`. It is never
-uploaded anywhere — **the app contains no network code at all.**
+uploaded anywhere.
+
+**The AI actions are the one part of the app that talks to the network**, and only when you use
+one. They send the text you selected, or the question you typed, to the AI service you chose, with
+your key, and nothing else — no history, no clipboard, no identifiers. With no key saved (or the
+AI switch off) they send nothing and the app makes no network requests of its own. All of that code
+lives in `Sources/Sarvkrit/Features/AI/`.
 
 **One thing does reach the internet, and it is deliberately not part of the app.** Sarvkrit ships
 a launchd job that asks GitHub, roughly once a day, what the newest release is, and writes the
@@ -568,7 +620,7 @@ It is a separate job rather than code inside the app for a reason you can act on
 (`Sarvkrit.app/Contents/Resources/check-for-update.sh` — eighty lines of shell), you can see
 it listed under **System Settings → General → Login Items → Allow in the Background**, and you can
 switch it off there or in **Settings → General** without giving up anything else the app does.
-With it off, Sarvkrit makes no network requests whatsoever.
+With it off, and no AI key saved, Sarvkrit makes no network requests whatsoever.
 
 Sarvkrit never installs an update itself. When a newer version exists it says so and shows you the
 command to run.

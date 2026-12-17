@@ -129,6 +129,16 @@ final class FeatureCategoryTests: XCTestCase {
                 // Fan Control lists each fan with its own speed and range, which the generic
                 // pane's fixed prose cannot say — and on a fanless Mac it has to say so instead.
                 "fan-control",
+                // Quick Links is a list of links you edit, which the generic pane cannot hold.
+                "quick-links",
+                // Open Path has a shortcut and a list of known locations.
+                "open-path",
+                // AI holds your key and model, which the generic pane cannot.
+                "ai",
+                // Saved Prompts is an editable list with a shortcut per prompt.
+                "ai-prompts",
+                // Both carry a rebindable shortcut.
+                "ai-custom-prompt", "ai-quick-question",
             ]
             for feature in features {
                 let custom = feature.makeDetailView()

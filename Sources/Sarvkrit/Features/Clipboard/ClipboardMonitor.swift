@@ -50,6 +50,8 @@ final class ClipboardMonitor {
         let current = pasteboard.changeCount
         guard current != lastChangeCount else { return }
         lastChangeCount = current
+        // A selection being read with ⌘C, or the clipboard being put back afterwards.
+        if PasteboardQuiet.isActive { return }
 
         if let suppressed = suppressedChangeCount, suppressed == current {
             suppressedChangeCount = nil
