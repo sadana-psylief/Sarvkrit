@@ -28,6 +28,12 @@ enum FeatureRegistry {
             KeepAwakeFeature(),
             SystemMonitorFeature(),
             FanControlFeature(),
+            QuickLinksFeature(),
+            OpenPathFeature(),
+            AIFeature(),
+            AIPromptsFeature(),
+            AICustomPromptFeature(),
+            AIQuickQuestionFeature(),
         ]
     }
 }
