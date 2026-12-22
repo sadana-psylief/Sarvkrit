@@ -125,34 +125,76 @@ final class AudioProcessTap {
             UnsafeMutablePointer(mutating: input)
         )
         let outputBuffers = UnsafeMutableAudioBufferListPointer(output)
-        let gain = level
-        var sawAnything = false
-
-        for index in 0..<min(inputBuffers.count, outputBuffers.count) {
-            let source = inputBuffers[index]
-            let destination = outputBuffers[index]
-            guard let sourceData = source.mData, let destinationData = destination.mData else {
-                continue
-            }
-            let frames = Int(min(source.mDataByteSize, destination.mDataByteSize))
-                / MemoryLayout<Float>.size
-            let from = sourceData.assumingMemoryBound(to: Float.self)
-            let to = destinationData.assumingMemoryBound(to: Float.self)
-
-            for frame in 0..<frames {
-                let sample = from[frame]
-                if sample != 0 { sawAnything = true }
-                // `SoftClip.apply` is plain multiplication at or below unity gain, so nothing
-                // changes for an app that has only ever been turned down. Above it, the curve is
-                // what stops a boosted signal from clipping into broadband distortion on exactly
-                // the transients you notice.
-                to[frame] = SoftClip.apply(sample, gain: gain)
-            }
-        }
+        let sawAnything = Self.mix(input: inputBuffers, output: outputBuffers, gain: level)
 
         // Denial looks exactly like this: calls succeed, buffers are empty. Counting lets the
         // feature say so instead of pretending to work.
         silentRenderCount = sawAnything ? 0 : silentRenderCount &+ 1
+    }
+
+    /// Writes the tap's audio to the output, scaled. Returns whether the tap carried any sound.
+    ///
+    /// **The tap is the last input buffer, not the first.** An output device that also has inputs
+    /// (a USB headset, a virtual meeting device) contributes those to the aggregate, and they come
+    /// ahead of the tap. Pairing buffers by index would play the device's own microphone in place
+    /// of the app.
+    ///
+    /// Channels are matched by position across the output buffers, because the device decides how
+    /// many it has and how they are split. The tap is stereo: a single-channel output gets the
+    /// average, and channels past the second get silence.
+    ///
+    /// Real-time, like its caller. Static so a test can hand it buffers without an audio device.
+    static func mix(
+        input: UnsafeMutableAudioBufferListPointer,
+        output: UnsafeMutableAudioBufferListPointer,
+        gain: Float
+    ) -> Bool {
+        guard input.count > 0 else { return false }
+        let source = input[input.count - 1]
+        guard let sourceData = source.mData, source.mNumberChannels > 0 else { return false }
+        let from = sourceData.assumingMemoryBound(to: Float.self)
+        let sourceChannels = Int(source.mNumberChannels)
+        let sourceSamples = Int(source.mDataByteSize) / MemoryLayout<Float>.size
+        let sourceFrames = sourceSamples / sourceChannels
+
+        var outputChannels = 0
+        for index in 0..<output.count { outputChannels += Int(output[index].mNumberChannels) }
+
+        var firstChannel = 0
+        for index in 0..<output.count {
+            let destination = output[index]
+            let channels = Int(destination.mNumberChannels)
+            defer { firstChannel += channels }
+            guard let destinationData = destination.mData, channels > 0 else { continue }
+            let to = destinationData.assumingMemoryBound(to: Float.self)
+            let frames = Int(destination.mDataByteSize) / MemoryLayout<Float>.size / channels
+
+            for frame in 0..<frames {
+                for channel in 0..<channels {
+                    let position = firstChannel + channel
+                    var sample: Float = 0
+                    if frame < sourceFrames {
+                        let start = frame * sourceChannels
+                        if sourceChannels == 1 {
+                            sample = position < 2 ? from[start] : 0
+                        } else if outputChannels == 1 {
+                            sample = (from[start] + from[start + 1]) / 2
+                        } else if position < sourceChannels {
+                            sample = from[start + position]
+                        }
+                    }
+                    // `SoftClip.apply` is plain multiplication at or below unity gain, so nothing
+                    // changes for an app that has only ever been turned down. Above it, the curve is
+                    // what stops a boosted signal from clipping into broadband distortion on exactly
+                    // the transients you notice.
+                    to[frame * channels + channel] = SoftClip.apply(sample, gain: gain)
+                }
+            }
+        }
+
+        // Judged on the tap alone: a live microphone ahead of it would hide a denied permission.
+        for index in 0..<sourceSamples where from[index] != 0 { return true }
+        return false
     }
 
     // MARK: - Tearing down
