@@ -61,24 +61,40 @@ enum SelectionReader {
     static func replace(_ selection: Selection, with text: String,
                         completion: @escaping (Bool) -> Void) {
         guard !AppIdentity.isRunningTests else { return completion(false) }
-        bringToFront(selection.app) { pasteText(text, completion: completion) }
+        bringToFront(selection.app) { isFront in
+            // Pasting anyway would put the answer into whatever else is in front.
+            guard isFront else { return completion(false) }
+            pasteText(text, completion: completion)
+        }
+    }
+
+    enum Activation: Equatable { case ready, wait, gaveUp }
+
+    /// Whether the app being pasted into is in front yet, and whether to keep waiting for it.
+    static func activation(frontmost: pid_t?, target: pid_t, expired: Bool) -> Activation {
+        if frontmost == target { return .ready }
+        return expired ? .gaveUp : .wait
     }
 
     /// Activation takes an unpredictable time, and a keystroke sent too early goes to the wrong
-    /// app — so wait until it really is in front (the same reasoning as `Paster`).
+    /// app — so wait until it really is in front (the same reasoning as `Paster`), and call
+    /// back with false if it never gets there.
     private static func bringToFront(_ app: NSRunningApplication?, timeout: TimeInterval = 0.8,
-                                     then action: @escaping () -> Void) {
+                                     then action: @escaping (Bool) -> Void) {
         guard let app, NSWorkspace.shared.frontmostApplication?.processIdentifier != app.processIdentifier
-        else { return action() }
+        else { return action(true) }
         app.activate()
         let deadline = Date().addingTimeInterval(timeout)
         func check() {
-            let isFront = NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
-            if isFront || Date() >= deadline {
+            switch activation(frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                              target: app.processIdentifier, expired: Date() >= deadline) {
+            case .ready:
                 // A moment for the app to restore focus to the text field inside it.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: action)
-            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { action(true) }
+            case .wait:
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.03, execute: check)
+            case .gaveUp:
+                action(false)
             }
         }
         check()

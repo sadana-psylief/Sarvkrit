@@ -161,6 +161,37 @@ enum PathResolver {
                                   "mobileconfig", "configprofile", "shortcut", "osax"]
         return risky.contains(ext)
     }
+
+    /// The same rule, asked of the real disk. A symbolic link or a Finder alias opens what it
+    /// points to, so its target is judged as well as its own name — otherwise `notes.txt`
+    /// pointing at an app would launch it. One that leads nowhere is only shown.
+    static func shouldRevealOnDisk(_ path: String) -> Bool {
+        guard let target = target(of: URL(fileURLWithPath: path)) else { return true }
+        return [path, target.path].contains { candidate in
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: candidate, isDirectory: &isDirectory)
+            else { return true }
+            let isExecutable = !isDirectory.boolValue
+                && FileManager.default.isExecutableFile(atPath: candidate)
+            return shouldRevealInsteadOfOpening(candidate, isDirectory: isDirectory.boolValue,
+                                                isExecutable: isExecutable)
+        }
+    }
+
+    /// Where opening `url` ends up: symbolic links and Finder aliases followed, however they are
+    /// chained. nil when an alias can't be resolved, or the chain doesn't end.
+    static func target(of url: URL) -> URL? {
+        var url = url.resolvingSymlinksInPath()
+        for _ in 0..<8 {
+            guard (try? url.resourceValues(forKeys: [.isAliasFileKey]))?.isAliasFile == true
+            else { return url }
+            guard let next = try? URL(resolvingAliasFileAt: url,
+                                      options: [.withoutUI, .withoutMounting])
+            else { return nil }
+            url = next.resolvingSymlinksInPath()
+        }
+        return nil
+    }
 }
 
 /// The real disk: FileManager to check, Spotlight's index (`mdfind`) to search.

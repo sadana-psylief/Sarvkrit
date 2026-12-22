@@ -6,7 +6,7 @@ import os
 /// Turning the narration into captions, on this Mac and nowhere else.
 ///
 /// **`requiresOnDeviceRecognition = true`, and when the device cannot do it the feature says so
-/// and offers nothing.** The README's promise is that the app contains no network code at all, and
+/// and offers nothing.** The README's promise is that only the AI actions use the network, and
 /// a caption feature that quietly posts somebody's audio to Apple when the local model is missing
 /// would break it in the least visible way possible.
 ///

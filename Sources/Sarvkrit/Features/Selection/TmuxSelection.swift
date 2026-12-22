@@ -28,12 +28,23 @@ enum TmuxSelection {
 
         let clipboard = run(tmux, ["show", "-sv", "set-clipboard"])?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? "external"
+        let restored = clipboard.isEmpty ? "external" : clipboard
+        let listBuffers = ["list-buffers", "-F", "#{buffer_name}"]
+        guard let before = run(tmux, listBuffers) else { return nil }
+
         // One tmux command sequence, so the setting is back before anything else runs.
-        _ = run(tmux, ["set", "-s", "set-clipboard", "off", ";",
-                       "send-keys", "-t", pane, "-X", "copy-selection-no-clear", ";",
-                       "set", "-s", "set-clipboard", clipboard.isEmpty ? "external" : clipboard])
-        let text = run(tmux, ["show-buffer"])
-        _ = run(tmux, ["delete-buffer"])
+        let copied = run(tmux, ["set", "-s", "set-clipboard", "off", ";",
+                                "send-keys", "-t", pane, "-X", "copy-selection-no-clear", ";",
+                                "set", "-s", "set-clipboard", restored])
+        // A failed command ends the sequence there, so the setting has to be put back by itself.
+        if copied == nil { _ = run(tmux, ["set", "-s", "set-clipboard", restored]) }
+
+        // An older tmux accepts a copy command it doesn't know and does nothing. The newest
+        // buffer would then be something copied earlier: not ours to read, or to delete.
+        guard let after = run(tmux, listBuffers),
+              let buffer = newBuffer(before: before, after: after) else { return nil }
+        let text = run(tmux, ["show-buffer", "-b", buffer])
+        _ = run(tmux, ["delete-buffer", "-b", buffer])
         return text?.isEmpty == false ? text : nil
     }
 
@@ -63,6 +74,12 @@ enum TmuxSelection {
         let parts = output.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ")
         guard parts.count == 3, parts[1] == "1", parts[2] == "1" else { return nil }
         return String(parts[0])
+    }
+
+    /// The buffer in `after` that wasn't in `before`: `list-buffers` names, one a line.
+    static func newBuffer(before: String, after: String) -> String? {
+        let old = Set(before.split(separator: "\n"))
+        return after.split(separator: "\n").first { !old.contains($0) }.map(String.init)
     }
 
     // MARK: - Running tmux

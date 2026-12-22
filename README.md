@@ -2,11 +2,11 @@
 
 The things macOS does differently than you'd expect — fixed. A menu bar app.
 
-Twenty-one features, each an independent toggle you can turn on or off at any time. Nothing runs
+Twenty-seven features, each an independent toggle you can turn on or off at any time. Nothing runs
 unless you switch it on, and turning something off stops it immediately.
 
 ```
-Keyboard  ·  Clipboard  ·  Windows  ·  Capture  ·  Files  ·  Sound  ·  System
+Keyboard  ·  Clipboard  ·  Windows  ·  Capture  ·  Files  ·  Sound  ·  System  ·  AI
 ```
 
 Click the menu bar icon and you get a panel per thing worth looking at — what the machine is doing,
@@ -605,10 +605,10 @@ Clipboard history is kept on your Mac, in `~/Library/Application Support/Sarvkri
 uploaded anywhere.
 
 **The AI actions are the one part of the app that talks to the network**, and only when you use
-one. They send the text you selected, or the question you typed, to the AI service you chose, with
-your key, and nothing else — no history, no clipboard, no identifiers. With no key saved (or the
-AI switch off) they send nothing and the app makes no network requests of its own. All of that code
-lives in `Sources/Sarvkrit/Features/AI/`.
+one. They send the text you selected, or the question you typed, with your instruction, to the AI
+service you chose, using your key — no history and nothing else from your clipboard. Until you set a
+service up (a key, or the address of one that needs none) they send nothing, and the app makes no
+network requests of its own. All of that code lives in `Sources/Sarvkrit/Features/AI/`.
 
 **One thing does reach the internet, and it is deliberately not part of the app.** Sarvkrit ships
 a launchd job that asks GitHub, roughly once a day, what the newest release is, and writes the
@@ -620,7 +620,7 @@ It is a separate job rather than code inside the app for a reason you can act on
 (`Sarvkrit.app/Contents/Resources/check-for-update.sh` — eighty lines of shell), you can see
 it listed under **System Settings → General → Login Items → Allow in the Background**, and you can
 switch it off there or in **Settings → General** without giving up anything else the app does.
-With it off, and no AI key saved, Sarvkrit makes no network requests whatsoever.
+With it off, and no AI service set up, Sarvkrit makes no network requests whatsoever.
 
 Sarvkrit never installs an update itself. When a newer version exists it says so and shows you the
 command to run.

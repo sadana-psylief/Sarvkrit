@@ -23,6 +23,14 @@ final class TmuxSelectionTests: XCTestCase {
         XCTAssertNil(TmuxSelection.paneWithSelection(""))
     }
 
+    func testOnlyABufferTheCopyMadeIsRead() {
+        XCTAssertEqual(TmuxSelection.newBuffer(before: "buffer0\n", after: "buffer1\nbuffer0\n"), "buffer1")
+        XCTAssertEqual(TmuxSelection.newBuffer(before: "", after: "buffer0\n"), "buffer0")
+        XCTAssertNil(TmuxSelection.newBuffer(before: "buffer0\n", after: "buffer0\n"),
+                     "nothing was copied, so the older buffer is left alone")
+        XCTAssertNil(TmuxSelection.newBuffer(before: "", after: ""))
+    }
+
     func testOutsideATerminalTmuxIsNotAsked() {
         XCTAssertNil(TmuxSelection.read(frontmostBundleID: "com.apple.TextEdit"))
         XCTAssertNil(TmuxSelection.read(frontmostBundleID: nil))

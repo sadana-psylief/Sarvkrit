@@ -191,6 +191,15 @@ final class AIRequestsTests: XCTestCase {
         XCTAssertEqual(AIRequests.parse(provider: .openAI, status: 418, data: Data()), .failure(.other("HTTP 418")))
     }
 
+    /// Without this macOS refuses plain http to an address like 127.0.0.1, so a model on this
+    /// Mac can't be reached.
+    func testTheAppAllowsPlainHttpOnTheLocalNetworkOnly() throws {
+        let security = try XCTUnwrap(Bundle(for: AIFeature.self)
+            .object(forInfoDictionaryKey: "NSAppTransportSecurity") as? [String: Any])
+        XCTAssertEqual(security["NSAllowsLocalNetworking"] as? Bool, true)
+        XCTAssertNil(security["NSAllowsArbitraryLoads"])
+    }
+
     func testNetworkProblemsSayNoInternetOrTimeout() {
         XCTAssertEqual(AIRequests.error(for: URLError(.notConnectedToInternet)), .noInternet)
         XCTAssertEqual(AIRequests.error(for: URLError(.timedOut)), .timedOut)

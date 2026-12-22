@@ -115,9 +115,7 @@ final class OpenPathFeature: Feature {
 
     static func open(_ item: PathResolver.Found) {
         let url = URL(fileURLWithPath: item.path)
-        let isExecutable = !item.isDirectory && FileManager.default.isExecutableFile(atPath: item.path)
-        if PathResolver.shouldRevealInsteadOfOpening(item.path, isDirectory: item.isDirectory,
-                                                     isExecutable: isExecutable) {
+        if PathResolver.shouldRevealOnDisk(item.path) {
             NSWorkspace.shared.activateFileViewerSelecting([url])
         } else {
             NSWorkspace.shared.open(url)
