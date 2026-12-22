@@ -17,10 +17,26 @@ final class WaterReminderFeatureTests: XCTestCase {
         private(set) var categories: [String: [NotificationAction]] = [:]
         private var handlers: [String: (String) -> Void] = [:]
 
-        func permission(_ completion: @escaping (NotificationPermission) -> Void) { completion(permissionValue) }
+        /// Hold answers back until `answer()`, as the real center does: it never replies in place.
+        var holdsAnswers = false
+        private var waiting: [() -> Void] = []
+
+        private func reply(_ completion: @escaping (NotificationPermission) -> Void) {
+            let answer = { [unowned self] in completion(self.permissionValue) }
+            if holdsAnswers { waiting.append(answer) } else { answer() }
+        }
+
+        /// Delivers everything asked so far. A request made in reply waits for the next call.
+        func answer() {
+            let ready = waiting
+            waiting = []
+            ready.forEach { $0() }
+        }
+
+        func permission(_ completion: @escaping (NotificationPermission) -> Void) { reply(completion) }
         func requestPermission(_ completion: @escaping (NotificationPermission) -> Void) {
             requested += 1
-            completion(permissionValue)
+            reply(completion)
         }
         func register(category: String, actions: [NotificationAction]) { categories[category] = actions }
         func post(id: String, category: String, title: String, body: String) { posted.append((id, body)) }
@@ -143,6 +159,65 @@ final class WaterReminderFeatureTests: XCTestCase {
         let feature = running(at: at(10, 5))
         XCTAssertEqual(feature.thirst, .urgent)
         XCTAssertTrue(notifier.posted.isEmpty)
+    }
+
+    // MARK: - A permission answer that arrives late
+
+    func testAReminderDueAtLaunchWaitsForThePermissionAnswer() {
+        notifier.holdsAnswers = true
+        let feature = running(at: at(10, 5))
+        XCTAssertEqual(feature.thirst, .urgent)
+        XCTAssertTrue(notifier.posted.isEmpty)
+        XCTAssertNil(feature.lastNotification, "a reminder nobody saw must not count as sent")
+        XCTAssertEqual(feature.ignoredNotifications, 0)
+
+        notifier.answer()
+        XCTAssertEqual(notifier.posted.count, 1)
+        XCTAssertEqual(feature.lastNotification, at(10, 5))
+        XCTAssertEqual(feature.ignoredNotifications, 1)
+
+        feature.refreshPermission()
+        notifier.answer()
+        XCTAssertEqual(notifier.posted.count, 1, "asking again must not post again")
+    }
+
+    func testAReminderDueWhileThePromptIsUpIsPostedOnceAllowed() {
+        notifier.holdsAnswers = true
+        notifier.permissionValue = .notDetermined
+        let feature = running(at: at(10, 5))
+        notifier.answer()
+        XCTAssertEqual(notifier.requested, 1)
+
+        now = at(10, 7)
+        feature.evaluate()
+        XCTAssertTrue(notifier.posted.isEmpty)
+        XCTAssertNil(feature.lastNotification)
+
+        notifier.permissionValue = .allowed
+        notifier.answer()
+        XCTAssertEqual(notifier.posted.count, 1)
+    }
+
+    func testAReminderDueWhileThePromptIsUpIsIconOnlyOnceDenied() {
+        notifier.holdsAnswers = true
+        notifier.permissionValue = .notDetermined
+        let feature = running(at: at(10, 5))
+        notifier.answer()
+
+        notifier.permissionValue = .denied
+        notifier.answer()
+        XCTAssertTrue(notifier.posted.isEmpty)
+        XCTAssertEqual(feature.thirst, .urgent)
+        XCTAssertEqual(feature.lastNotification, at(10, 5), "denied keeps the same schedule")
+    }
+
+    func testAnAnswerAfterSwitchingOffPostsNothing() {
+        notifier.holdsAnswers = true
+        let feature = running(at: at(10, 5))
+        feature.deactivate()
+        notifier.answer()
+        XCTAssertTrue(notifier.posted.isEmpty)
+        XCTAssertNil(feature.lastNotification)
     }
 
     // MARK: - The buttons

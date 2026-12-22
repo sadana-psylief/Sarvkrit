@@ -388,7 +388,7 @@ final class WaterReminderFeature: Feature, ObservableObject {
     func refreshPermission(requestIfUndetermined: Bool = false) {
         notifier.permission { [weak self] permission in
             guard let self else { return }
-            self.permission = permission
+            self.permissionAnswered(permission)
             guard requestIfUndetermined, permission == .notDetermined, self.isRunning else { return }
             self.requestPermission()
         }
@@ -396,8 +396,16 @@ final class WaterReminderFeature: Feature, ObservableObject {
 
     func requestPermission() {
         notifier.requestPermission { [weak self] permission in
-            self?.permission = permission
+            self?.permissionAnswered(permission)
         }
+    }
+
+    /// The answer arrives after `activate()` has already evaluated, so a reminder that was due then
+    /// is still waiting for it; see `notify`.
+    private func permissionAnswered(_ answer: NotificationPermission) {
+        guard permission != answer else { return }
+        permission = answer
+        evaluate()
     }
 
     private func registerCategory() {
@@ -466,6 +474,10 @@ final class WaterReminderFeature: Feature, ObservableObject {
     }
 
     private func notify(now: Date) {
+        // Not known yet, on launch or while the prompt is up. Recording the reminder now would count
+        // it as sent without showing it and push the next one back, so leave it due:
+        // `permissionAnswered` evaluates again.
+        guard permission != .notDetermined else { return }
         lastNotification = now
         ignoredNotifications += 1
         // Recorded either way, so a denied permission degrades to the icon alone on the same
