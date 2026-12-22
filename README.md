@@ -461,18 +461,36 @@ Sets the brightness of every connected screen from the menu, including externals
 brightness keys don't reach.
 
 How far it can go depends on the screen. The built-in panel and some Apple externals have a backlight
-macOS can set directly, and the slider moves the real thing. Everything else falls back to **dimming
-the picture** Sarvkrit sends, which works on any display but can only make it darker than the setting
-on the monitor's own controls — the panel says so, on the displays where that's what's happening,
-rather than offering a slider whose top half does nothing.
+macOS can set directly, and the slider moves the real thing. **Most other monitors take the same
+instruction over the video cable** (a standard called DDC/CI), and there the slider moves the
+monitor's own brightness, exactly as its buttons would. If yours doesn't answer, look for a DDC/CI
+switch in the monitor's own menu: some ship with it off.
 
-Dimming that way changes a setting that outlives the app, so it is undone when you switch the feature
-off, when Sarvkrit quits, **and at the next launch if Sarvkrit was killed while a screen was dim**.
-A screen left dark with nothing on it to explain why is the one failure worth engineering against.
+| How the monitor is connected | What the slider does |
+| --- | --- |
+| USB-C, Thunderbolt or DisplayPort | Moves the monitor's own brightness |
+| HDMI on the Mac itself | The same, except on M1 Macs and the entry-level M2 Mac mini, where it dims the picture |
+| A DisplayLink dock, AirPlay or Sidecar | Dims the picture |
+| Most televisions | Dims the picture |
 
-Setting brightness needs no permission of any kind. Reading and setting the backlight uses a private
-but unprivileged framework, resolved at runtime, for the same reasons as the temperatures above; the
-dimming fallback is public API.
+Everything else falls back to **dimming the picture** Sarvkrit sends, which works on any display but
+can only make it darker than the setting on the monitor's own controls — the panel says so, and says
+why, on the displays where that's what's happening, rather than offering a slider whose top half does
+nothing. Two identical monitors that don't report a serial number are dimmed too: Sarvkrit can't tell
+which is which, and won't guess.
+
+A monitor in HDR mode, or in a picture preset that locks brightness, can accept the instruction and
+ignore it. The slider moves and the screen doesn't; that is the monitor's doing.
+
+Dimming the picture changes a setting that outlives the app, so it is undone when you switch the
+feature off, when Sarvkrit quits, **and at the next launch if Sarvkrit was killed while a screen was
+dim**. A screen left dark with nothing on it to explain why is the one failure worth engineering
+against. A monitor's own brightness stays where you left it, as it would after using its buttons.
+
+Setting brightness needs no permission of any kind. Two parts of it use private but unprivileged
+interfaces, resolved at runtime, for the same reasons as the temperatures above: the backlight macOS
+sets itself, and talking to monitors on Apple Silicon. On Intel the second is public API, and so is
+the dimming fallback.
 
 #### Fan Control
 

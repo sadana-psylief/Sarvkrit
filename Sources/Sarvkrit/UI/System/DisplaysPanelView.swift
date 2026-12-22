@@ -15,6 +15,8 @@ struct DisplaysPanelView: View {
                 }
             }
         }
+        // A monitor has buttons of its own, and nothing announces that they were pressed.
+        .onAppear { feature.refresh() }
     }
 
     private func row(for display: ConnectedDisplay) -> some View {
@@ -52,7 +54,7 @@ struct DisplaysPanelView: View {
         }
         .padding(.horizontal, Theme.Metrics.rowInset)
         .frame(height: Theme.Metrics.toggleRowHeight)
-        .overlay(alignment: .bottomLeading) { explanation(channel) }
+        .overlay(alignment: .bottomLeading) { explanation(for: display) }
     }
 
     /// Says when the slider is dimming the picture rather than moving a backlight.
@@ -61,12 +63,13 @@ struct DisplaysPanelView: View {
     /// the monitor itself. A gamma slider that runs to 100% and stops there is honest; one that
     /// looks identical to a real brightness control is not.
     @ViewBuilder
-    private func explanation(_ channel: BrightnessChannel) -> some View {
-        if let text = channel.explanation {
+    private func explanation(for display: ConnectedDisplay) -> some View {
+        if let text = feature.explanation(for: display) {
             Text(text)
                 .font(.system(size: 9))
                 .foregroundStyle(.tertiary)
                 .lineLimit(1)
+                .help(text)
                 .padding(.leading, Theme.Metrics.rowInset + Theme.Size.iconTile + Theme.Space.md)
                 .padding(.bottom, 2)
         }

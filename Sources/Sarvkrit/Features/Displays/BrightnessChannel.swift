@@ -10,7 +10,7 @@ enum BrightnessChannel: Equatable {
     /// `DisplayServices`. The built-in panel, and some Apple externals. Real brightness, and the
     /// only channel that can raise it as well as lower it on those displays.
     case displayServices
-    /// DDC/CI over `IOAVService`. The standard for third-party monitors, spoken over the video
+    /// DDC/CI, through `MonitorLink`. The standard for third-party monitors, spoken over the video
     /// cable itself, so it moves the monitor's own backlight exactly as its buttons would.
     case ddc
     /// Gamma tables. Not brightness at all: it darkens the *picture* the Mac sends. Works on any
@@ -54,6 +54,23 @@ enum BrightnessChannel: Equatable {
         switch self {
         case .displayServices, .ddc: return true
         case .gamma, .unavailable: return false
+        }
+    }
+
+    /// Why a slider is not a real brightness control, in one line that fits under it.
+    ///
+    /// Where a monitor was asked and did not oblige, the reason is worth more than the general
+    /// statement: "no answer" sends someone to the DDC/CI switch in the monitor's own menu, which
+    /// is often all that is wrong.
+    func explanation(after answer: MonitorAnswer?) -> String? {
+        guard self == .gamma else { return explanation }
+        switch answer {
+        case .silent?: return "Dims the picture — the monitor didn't answer. Is DDC/CI on in its menu?"
+        case .twins?: return "Dims the picture — two identical monitors can't be told apart"
+        case .stuck?: return "Dims the picture — the monitor connection stopped responding"
+        case .unsupported?: return "Dims the picture — the monitor has no brightness control to use"
+        case .unreachable?: return "Dims the picture — no way to reach this monitor's own controls"
+        case .brightness?, nil: return explanation
         }
     }
 

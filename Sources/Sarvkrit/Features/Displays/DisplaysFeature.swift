@@ -22,12 +22,17 @@ final class DisplaysFeature: Feature, ObservableObject {
         externals, which the brightness keys don't reach.
 
         How far it can go depends on the display. The built-in panel and some Apple externals have \
-        a backlight macOS can set directly. Everything else falls back to dimming the picture \
-        Sarvkrit sends, which works on any display but can only make it darker than the setting on \
-        the monitor itself — the panel says so on any display where that is what is happening.
+        a backlight macOS can set directly. Most other monitors take the same instruction over the \
+        video cable, and the slider then moves the monitor's own brightness, as its buttons would. \
+        If yours doesn't answer, look for a DDC/CI switch in its menu.
 
-        Dimming this way is undone the moment the feature is switched off, when Sarvkrit quits, and \
-        at the next launch if Sarvkrit was killed while a display was dim.
+        Everything else falls back to dimming the picture Sarvkrit sends, which works on any \
+        display but can only make it darker than the setting on the monitor itself — the panel \
+        says so on any display where that is what is happening.
+
+        Dimming the picture is undone the moment the feature is switched off, when Sarvkrit quits, \
+        and at the next launch if Sarvkrit was killed while a display was dim. A real brightness \
+        setting stays where you left it.
         """
     let symbolName = "display.2"
     /// Nothing to ask for: reading and setting brightness needs no permission of any kind.
@@ -43,8 +48,18 @@ final class DisplaysFeature: Feature, ObservableObject {
     private let control: BrightnessControl
     private var reconfigurationObserver: NSObjectProtocol?
 
-    init(defaults: UserDefaults = .standard) {
-        control = BrightnessControl(defaults: defaults)
+    private(set) var isRunning = false
+    /// Bumped whenever an answer already on its way would be about the wrong moment: a newer
+    /// question, a changed set of displays, the feature switched off.
+    private var generation = 0
+
+    /// When to try again with a monitor that didn't answer. One that is waking up can take seconds
+    /// to start listening after macOS has already announced it. After these it is left alone until
+    /// the panel is next opened or a display is plugged in.
+    private static let retryDelays: [TimeInterval] = [3, 10]
+
+    init(defaults: UserDefaults = .standard, link: MonitorLink = MonitorLink()) {
+        control = BrightnessControl(defaults: defaults, link: link)
         // Before anything else, and whether or not the feature is switched on: this clears a gamma
         // table left behind by a crash, and only this app knows to look. A user whose screen came
         // back dim after a crash would have no way to connect it to Sarvkrit.
@@ -53,20 +68,27 @@ final class DisplaysFeature: Feature, ObservableObject {
         // for why that gate is the difference between fixing our own mess and wiping everyone
         // else's display calibration on every launch.
         control.restoreGamma()
+        control.onMonitorLost = { [weak self] in
+            MainActor.assumeIsolated { self?.monitorWasLost() }
+        }
     }
 
     func activate() {
+        isRunning = true
         refresh()
         observeReconfiguration()
     }
 
     func deactivate() {
+        isRunning = false
+        generation += 1
         if let reconfigurationObserver {
             NotificationCenter.default.removeObserver(reconfigurationObserver)
             self.reconfigurationObserver = nil
         }
         // Off means off: any display Sarvkrit was dimming goes straight back to what it was.
         control.restoreGamma()
+        control.disconnectMonitors()
         MainActor.assumeIsolated {
             displays = []
             levels = [:]
@@ -74,20 +96,74 @@ final class DisplaysFeature: Feature, ObservableObject {
     }
 
     /// Re-reads which displays exist and where their brightness is.
+    ///
+    /// The displays macOS can answer for are read at once. External monitors are asked over the
+    /// cable, and fill in when they reply.
     func refresh() {
         let connected = DisplayList.current()
-        var current: [CGDirectDisplayID: Float] = [:]
-        for display in connected {
-            current[display.id] = control.brightness(of: display)
-        }
         MainActor.assumeIsolated {
             displays = connected
-            levels = current
+            // The settings pane lists the displays while the feature is off, too. Off means off:
+            // nothing is sent down a cable until it is switched on.
+            if isRunning { askMonitors(retrying: Self.retryDelays[...]) }
+            readLevels()
         }
+    }
+
+    @MainActor
+    private func askMonitors(retrying delays: ArraySlice<TimeInterval>) {
+        generation += 1
+        let token = generation
+        control.askMonitors(displays) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.generation == token else { return }
+                self.readLevels()
+                self.retryIfSilent(after: delays)
+            }
+        }
+    }
+
+    @MainActor
+    private func retryIfSilent(after delays: ArraySlice<TimeInterval>) {
+        guard let delay = delays.first,
+              displays.contains(where: { control.answer(from: $0) == .silent }) else { return }
+        let token = generation
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.isRunning, self.generation == token else { return }
+                self.askMonitors(retrying: delays.dropFirst())
+            }
+        }
+    }
+
+    @MainActor
+    private func monitorWasLost() {
+        guard isRunning else { return }
+        readLevels()
+        retryIfSilent(after: Self.retryDelays[...])
+    }
+
+    @MainActor
+    private func readLevels() {
+        var current: [CGDirectDisplayID: Float] = [:]
+        for display in displays {
+            current[display.id] = control.brightness(of: display)
+        }
+        levels = current
     }
 
     func channel(for display: ConnectedDisplay) -> BrightnessChannel {
         control.channel(for: display)
+    }
+
+    func isWaiting(for display: ConnectedDisplay) -> Bool {
+        control.isWaiting(for: display)
+    }
+
+    /// What to say under a display's slider, where there is something to say.
+    func explanation(for display: ConnectedDisplay) -> String? {
+        if control.isWaiting(for: display) { return "Asking the monitor…" }
+        return control.channel(for: display).explanation(after: control.answer(from: display))
     }
 
     func setBrightness(_ value: Float, for display: ConnectedDisplay) {
@@ -95,9 +171,14 @@ final class DisplaysFeature: Feature, ObservableObject {
         // Reported back at the floor the gamma channel actually applies, not at what was asked for.
         // Dragging to 0 on a dimmed display leaves the screen at 15%, and a label reading "0%" over
         // a visibly lit screen is the panel lying about what it did.
-        let applied = control.channel(for: display) == .gamma
-            ? max(BrightnessControl.minimumGamma, value)
-            : value
+        //
+        // A monitor's own setting is reported the same way, as the step it was rounded to.
+        let applied: Float
+        switch control.channel(for: display) {
+        case .gamma: applied = max(BrightnessControl.minimumGamma, value)
+        case .ddc: applied = control.brightness(of: display) ?? value
+        case .displayServices, .unavailable: applied = value
+        }
         MainActor.assumeIsolated { levels[display.id] = applied }
     }
 
@@ -110,6 +191,10 @@ final class DisplaysFeature: Feature, ObservableObject {
             object: nil, queue: .main
         ) { [weak self] _ in
             guard let self else { return }
+            // The same notification announces a new resolution, a moved Dock and a change in HDR
+            // headroom, sometimes in bursts. None of those is a reason to go back to the monitors,
+            // or to take a slider away from under a finger while they are asked again.
+            guard DisplayList.current() != self.displays else { return }
             // What a display can do is a property of that display, so the answers have to be
             // thrown away when the set of displays changes.
             self.control.invalidate()
