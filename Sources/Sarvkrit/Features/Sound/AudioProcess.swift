@@ -12,6 +12,9 @@ struct AudioProcess: Identifiable, Equatable {
     /// True while the process is actually playing. The mixer lists only these — a mixer is for
     /// what you can hear.
     let isPlaying: Bool
+    /// The app to show an icon for. Browsers and web-based apps play sound from a helper process
+    /// with no icon of its own, so this is the app that owns the helper. Nil when nothing does.
+    var appURL: URL?
 }
 
 /// Reading the list of audio processes.
@@ -36,9 +39,37 @@ enum AudioProcesses {
             pid: pid,
             bundleID: bundleID,
             name: displayName(bundleID: bundleID, pid: pid),
-            isPlaying: boolean(id, kAudioProcessPropertyIsRunningOutput)
+            isPlaying: boolean(id, kAudioProcessPropertyIsRunningOutput),
+            appURL: appURL(bundleID: bundleID, pid: pid)
         )
     }
+
+    private static func appURL(bundleID: String, pid: pid_t) -> URL? {
+        let own = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+            ?? NSRunningApplication(processIdentifier: pid)?.bundleURL
+        if let own, let app = outermostApp(of: own) { return app }
+        // Safari's sound comes from a WebKit service outside Safari's own bundle, and Chrome's
+        // helper isn't registered as an app at all. macOS still knows whom they work for.
+        guard let owner = responsiblePID?(pid), owner > 0, owner != pid,
+              let url = NSRunningApplication(processIdentifier: owner)?.bundleURL
+        else { return nil }
+        return outermostApp(of: url)
+    }
+
+    /// `/Applications/Teams.app` for a helper app somewhere inside it; nil outside any app.
+    static func outermostApp(of url: URL) -> URL? {
+        let parts = url.pathComponents
+        guard let index = parts.firstIndex(where: { $0.lowercased().hasSuffix(".app") }) else { return nil }
+        return URL(fileURLWithPath: NSString.path(withComponents: Array(parts[...index])))
+    }
+
+    /// Undocumented but unprivileged, and looked up at run time: if a macOS release drops it, a
+    /// helper goes back to the placeholder icon and nothing else changes.
+    private static let responsiblePID: (@convention(c) (pid_t) -> pid_t)? = {
+        let anyImage = UnsafeMutableRawPointer(bitPattern: -2)   // RTLD_DEFAULT
+        guard let symbol = dlsym(anyImage, "responsibility_get_pid_responsible_for_pid") else { return nil }
+        return unsafeBitCast(symbol, to: (@convention(c) (pid_t) -> pid_t).self)
+    }()
 
     /// The name a person would recognise, which Core Audio doesn't provide — it knows bundle ids
     /// and pids only.
