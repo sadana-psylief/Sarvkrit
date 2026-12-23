@@ -22,6 +22,7 @@ enum FeatureCategory: String, CaseIterable, Identifiable {
     case files
     case sound
     case system
+    case ai
 
     var id: String { rawValue }
 
@@ -34,6 +35,7 @@ enum FeatureCategory: String, CaseIterable, Identifiable {
         case .files: return "Files"
         case .sound: return "Sound"
         case .system: return "System"
+        case .ai: return "AI"
         }
     }
 
@@ -46,6 +48,7 @@ enum FeatureCategory: String, CaseIterable, Identifiable {
         case .files: return "folder"
         case .sound: return "speaker.wave.2"
         case .system: return "gearshape.2"
+        case .ai: return "sparkles"
         }
     }
 }

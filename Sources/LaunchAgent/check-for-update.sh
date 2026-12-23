@@ -1,12 +1,12 @@
 #!/bin/sh
 #
-# Sarvkrit's only network access, and deliberately not part of the app.
+# Sarvkrit's update check, and deliberately not part of the app.
 #
-# The app binary contains no networking code whatsoever — this launchd job is the one thing that
-# talks to the internet, it is described in Contents/Library/LaunchAgents/, and you can switch it
-# off in System Settings -> General -> Login Items -> Allow in the Background. All it does is ask
-# GitHub what the newest release is and drop the answer in a file. It sends nothing about you:
-# no account, no token, no query string, no identifier of any kind.
+# The app itself only talks to the network for the AI actions, with a service you set up. This
+# launchd job is the one other thing that does: it is described in Contents/Library/LaunchAgents/,
+# and you can switch it off in System Settings -> General -> Login Items -> Allow in the
+# Background. All it does is ask GitHub what the newest release is and drop the answer in a file.
+# It sends nothing about you: no account, no token, no query string, no identifier of any kind.
 #
 # Nothing here parses JSON. `jq` only ships from macOS 15 and this app supports 14.4, and
 # /usr/bin/python3 on a stock Mac is a shim that can prompt to install Xcode. So the response is

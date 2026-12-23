@@ -50,6 +50,12 @@ final class GlobalHotkey {
         static let recordArea: UInt32 = 16
         static let recordPauseResume: UInt32 = 17
         static let recordFlag: UInt32 = 18
+        static let quickLinksSelection: UInt32 = 19
+        static let aiCustomPrompt: UInt32 = 20
+        static let aiQuickQuestion: UInt32 = 21
+        static let openPath: UInt32 = 22
+        /// Saved AI prompts take 100, 101, … — one per prompt, so the list can grow.
+        static let aiPromptsBase: UInt32 = 100
     }
 
     /// Distinct per hotkey. Two sharing an id would collide.

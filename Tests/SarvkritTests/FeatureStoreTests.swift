@@ -66,6 +66,7 @@ final class FeatureStoreTests: XCTestCase {
                              "mute-microphone", "music-blocker",
                              "volume-mixer", "privacy-guard",
                              "displays", "keep-awake", "water-reminder", "system-monitor",
-                             "fan-control"])
+                             "fan-control", "quick-links", "open-path", "ai", "ai-prompts",
+                             "ai-custom-prompt", "ai-quick-question"])
     }
 }

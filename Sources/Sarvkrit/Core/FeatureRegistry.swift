@@ -29,6 +29,12 @@ enum FeatureRegistry {
             WaterReminderFeature(),
             SystemMonitorFeature(),
             FanControlFeature(),
+            QuickLinksFeature(),
+            OpenPathFeature(),
+            AIFeature(),
+            AIPromptsFeature(),
+            AICustomPromptFeature(),
+            AIQuickQuestionFeature(),
         ]
     }
 }

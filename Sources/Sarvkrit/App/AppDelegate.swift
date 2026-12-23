@@ -237,6 +237,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// especially when the menu bar icon is hidden, since re-launching is then the only way
     /// back in.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        // A Spotlight or Shortcuts action reopens the app too; that must not pop the window.
+        guard ReopenSource.shouldShowWindow(senderProcessName: ReopenSource.currentSenderName())
+        else { return false }
         MainWindowController.shared.show()
         return true
     }

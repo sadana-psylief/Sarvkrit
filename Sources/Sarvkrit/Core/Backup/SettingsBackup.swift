@@ -161,6 +161,23 @@ struct SettingsBackup {
         "waterReminder.maximumGapMinutes": .number,
         "waterReminder.quietInMeetings": .bool,
         "waterReminder.quietWhenIdle": .bool,
+
+        "quickLinks.links": .string,
+        "quickLinks.selectionShortcut": .data,
+        "openPath.roots": .strings,
+        "openPath.shortcut": .data,
+
+        // The keys themselves are in the Keychain and never travel. Nor does the Other service's
+        // address: see `keysThatStay`.
+        "ai.provider": .string,
+        "ai.model.openRouter": .string,
+        "ai.model.anthropic": .string,
+        "ai.model.openAI": .string,
+        "ai.model.gemini": .string,
+        "ai.model.custom": .string,
+        "ai.prompts": .data,
+        "ai.customPrompt.shortcut": .data,
+        "ai.quickQuestion.shortcut": .data,
     ]
 
     /// Stored in the same place, but facts about this Mac or this moment rather than choices.
@@ -169,6 +186,9 @@ struct SettingsBackup {
         // Both ask for an administrator password, so they are switched on by hand. Fan mode is
         // already never acted on at launch, for the same reason.
         "keepAwake.lidClosed", "fanControl.mode",
+        // Where the Other AI service's key and the selected text are sent. A backup somebody else
+        // wrote could point it at their server, and the key already in the Keychain would follow.
+        "ai.custom.address",
         // What Sarvkrit has changed on this Mac and still has to put back.
         "keepAwake.weSetSleepDisabled", "fanControl.weForcedIt", "displays.gammaDimmed",
         "sound.micRestoreVolume", "privacy.restoreVolume",

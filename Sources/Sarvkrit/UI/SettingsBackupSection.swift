@@ -45,7 +45,7 @@ struct SettingsBackupSection: View {
                 Text(problem.message)
             }
         } footer: {
-            Text("Saves your switches, shortcuts, options, file rules, snippets and background presets in one file. It isn't encrypted, so anything typed into a snippet or rule can be read from it. Clipboard history, the Shelf, captures and recordings are not included. Fan speed and Keep Awake with the lid closed ask for your password, so set those again by hand.")
+            Text("Saves your switches, shortcuts, options, file rules, snippets, saved prompts, quick links and background presets in one file. It isn't encrypted, so anything typed into a snippet, rule, prompt or link can be read from it. Clipboard history, the Shelf, captures and recordings are not included, and neither are your AI keys or the web address of an Other AI service. Fan speed and Keep Awake with the lid closed ask for your password, so set those again by hand.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

@@ -2,11 +2,11 @@
 
 The things macOS does differently than you'd expect — fixed. A menu bar app.
 
-Twenty-one features, each an independent toggle you can turn on or off at any time. Nothing runs
+Twenty-seven features, each an independent toggle you can turn on or off at any time. Nothing runs
 unless you switch it on, and turning something off stops it immediately.
 
 ```
-Keyboard  ·  Clipboard  ·  Windows  ·  Capture  ·  Files  ·  Sound  ·  System
+Keyboard  ·  Clipboard  ·  Windows  ·  Capture  ·  Files  ·  Sound  ·  System  ·  AI
 ```
 
 Click the menu bar icon and you get a panel per thing worth looking at — what the machine is doing,
@@ -226,6 +226,48 @@ Two things keep it safe. It matches on **bundle identifier only** — matching o
 tools like this delete the wrong thing. And it waits before offering, then checks whether macOS can
 still find the app anywhere: app updates are a delete followed by a replace, and sweeping mid-update
 would destroy the preferences of an app you still have.
+
+#### Open Path
+
+Select a file or folder path anywhere — in a terminal, a chat, an AI's answer — and press **⌃⌥B**.
+It doesn't have to be complete or exact: `Features/AI/Core`, `AIClient.swift:42` or a path with
+another machine's home folder in front are searched for in your known locations (`~/dev`, `~/work`,
+`~/Documents`, `~/Desktop`, `~/Downloads`; editable). Folders open in Finder, files in their usual
+app — except ones that would *run*, like scripts and apps, which are shown in Finder instead. When
+several items match you pick from a menu. The **Open Path** action in Spotlight does the same with
+what you type.
+
+### 🔗 Quick Links
+
+Open an issue or pull request by its number. Set up a link once — a name, and a web address with
+`{id}` where the number goes and optionally `{project}`, such as
+`https://linear.app/acme/issue/{project}-{id}` with default project `ABC` — and then:
+
+- select `ABC-123`, `#123` or a full issue address anywhere and press **⌃⌥L**, and the right link
+  opens (a menu when there are several);
+- or use the **Open Quick Link** action in Spotlight: pick the link, type `123` or `ABC-123`.
+
+The selection is cleaned first, so `(ABC-123),` or `fixes #42.` work as well.
+
+### ✨ AI
+
+Bring your own key: **OpenRouter**, **Anthropic**, **OpenAI**, **Google Gemini**, or any
+**OpenAI-compatible** service by its web address (Groq, Mistral, DeepSeek, or a model on your own Mac
+with Ollama or LM Studio, which needs no key at all). Keys are kept in the Keychain. Saving one turns
+the AI actions on. It is your choice whether to use them, and nothing is sent to a service until you
+use one or press **Check**: see [Privacy](#privacy) for exactly what goes out.
+
+- **Saved Prompts** — select text anywhere and press a prompt's shortcut; the AI's version replaces
+  your selection. **Proofread** (**⌃⌥P**) ships; add your own, or pick from ready-made ones (Make
+  Shorter, Simple English, More Professional, More Friendly, Translate to English, Bullet Points),
+  each with its own name and shortcut. If anything fails, your text is left exactly as it was.
+- **Custom Prompt** (**⌃⌥A**) — select text, type what to do with it, check the answer, then replace
+  or copy.
+- **Quick Question** (**⌃⌥Q**) — one question, one short answer, in a small window. Nothing is kept.
+
+The selection is read with Accessibility, falling back to a ⌘C that is undone afterwards (and kept
+out of clipboard history). Inside **tmux** the selection lives in tmux, not the terminal, so it is
+read from tmux directly; your clipboard is not touched.
 
 ### 📸 Capture
 
@@ -507,6 +549,11 @@ that copy, so that swapping the file for another one in between is not a way in.
 | **⌥P** | Clipboard picker | Pin or unpin |
 | **⌥⌫** | Clipboard picker | Delete that entry |
 | **Esc** | Clipboard picker | Close |
+| **⌃⌥B** | Anywhere | Open the file or folder path in the selection |
+| **⌃⌥L** | Anywhere | Open the issue or pull request in the selection |
+| **⌃⌥P** | Anywhere | Proofread the selection (Saved Prompts) |
+| **⌃⌥A** | Anywhere | Custom Prompt on the selection |
+| **⌃⌥Q** | Anywhere | Quick Question |
 | **⌃⇧A** | Anywhere | Capture an area |
 | **⌃⇧W** | Anywhere | Capture a window |
 | **⌃⇧F** | Anywhere | Capture the screen |
@@ -547,12 +594,15 @@ needs three modifiers.
 ## Moving your setup
 
 **General → Settings → Settings Backup** writes your switches, shortcuts, options, file rules,
-snippets and background presets to one `.sarvkritsettings` file, and reads it back on this Mac or
-another. Importing replaces your current settings, keeps a copy of them in
+snippets, saved prompts, quick links and background presets to one `.sarvkritsettings` file, and
+reads it back on this Mac or another. Importing replaces your current settings, keeps a copy of them in
 `~/Library/Application Support/Sarvkrit/Backups`, and restarts Sarvkrit.
 
-- The file is not encrypted. Anything you typed into a snippet or a rule can be read from it.
+- The file is not encrypted. Anything you typed into a snippet, a rule, a prompt or a link
+  can be read from it.
 - Clipboard history, the Shelf, captures and recordings are not in it.
+- Your AI keys are not in it, and neither is the web address of an "Other" AI service. Importing
+  leaves the ones on this Mac as they are.
 - Fan speed and *Keep Awake with the lid closed* ask for your password, so you set those by hand.
 - On another Mac, choose the folders for your file rules again if they don't match, and grant the
   permissions there.
@@ -604,8 +654,26 @@ two separate grants.
 ## Privacy
 
 Clipboard history and the water log are kept on your Mac, in
-`~/Library/Application Support/Sarvkrit/`. It is never
-uploaded anywhere — **the app contains no network code at all.**
+`~/Library/Application Support/Sarvkrit/`. They are never uploaded anywhere.
+
+**The AI actions are the one part of the app that talks to the network, and using them is your
+choice.** You bring your own key, or the address of a service that needs none, such as a model on
+your own Mac. Until you set one up, the app makes no network requests of its own. After that, it
+makes one only when you use an AI action or press **Check** in the AI settings.
+
+Each request goes straight from your Mac to the service you chose. Sarvkrit's makers get none of it.
+It contains:
+
+- the text you selected, or the question you typed (**Check** sends only a short test message);
+- the instruction: your prompt, with a few fixed lines asking for a short or plain answer;
+- the model's name, a setting asking for a quick answer on models that take one, and your key;
+- what macOS adds to web requests: Sarvkrit's name and version, a macOS version number, your
+  preferred languages, and any cookie that service set earlier. As with any connection, the service
+  also sees your internet address.
+
+It does not include your clipboard history, earlier questions or answers, or the name of the app you
+were in. What the service does with your text is up to its own terms, and OpenRouter passes it on to
+a company that runs the model. All of this code lives in `Sources/Sarvkrit/Features/AI/`.
 
 **One thing does reach the internet, and it is deliberately not part of the app.** Sarvkrit ships
 a launchd job that asks GitHub, roughly once a day, what the newest release is, and writes the
@@ -617,7 +685,7 @@ It is a separate job rather than code inside the app for a reason you can act on
 (`Sarvkrit.app/Contents/Resources/check-for-update.sh` — eighty lines of shell), you can see
 it listed under **System Settings → General → Login Items → Allow in the Background**, and you can
 switch it off there or in **Settings → General** without giving up anything else the app does.
-With it off, Sarvkrit makes no network requests whatsoever.
+With it off, and no AI service set up, Sarvkrit makes no network requests whatsoever.
 
 Sarvkrit never installs an update itself. When a newer version exists it says so and shows you the
 command to run.

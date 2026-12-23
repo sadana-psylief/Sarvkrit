@@ -54,6 +54,13 @@
 	<true/>
 	<key>LSUIElement</key>
 	<true/>
+	<!-- Ollama and LM Studio speak plain http. macOS 14 and later block that to an IP address
+	     such as 127.0.0.1 unless local networking is allowed. It covers nothing on the internet. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Sarvkrit needs this to set the volume of individual apps. Their audio passes through Sarvkrit so it can be turned up or down, and is never recorded, stored or sent anywhere.</string>
 	<key>NSCameraUsageDescription</key>
