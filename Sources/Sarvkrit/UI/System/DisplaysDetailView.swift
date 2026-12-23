@@ -41,10 +41,9 @@ struct DisplaysDetailView: View {
 
     private func describe(_ display: ConnectedDisplay) -> String {
         if feature.isWaiting(for: display) { return "Asking the monitor…" }
-        let channel = feature.channel(for: display)
         // Nothing is sent to a monitor while the feature is off, so nothing is known about it.
-        if !feature.isRunning, !display.isBuiltIn, channel == .gamma { return "Not asked yet" }
-        switch channel {
+        if feature.isUnasked(display) { return "Not asked yet" }
+        switch feature.channel(for: display) {
         case .displayServices: return "Backlight"
         case .ddc: return "Monitor controls (DDC)"
         case .gamma: return "Dims the picture"

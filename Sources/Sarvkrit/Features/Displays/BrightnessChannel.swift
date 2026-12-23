@@ -7,8 +7,9 @@ import Foundation
 /// something reproducible only with a particular monitor plugged in — the situation that makes
 /// display code hard to work on.
 enum BrightnessChannel: Equatable {
-    /// `DisplayServices`. The built-in panel, and some Apple externals. Real brightness, and the
-    /// only channel that can raise it as well as lower it on those displays.
+    /// `DisplayServices`. The built-in panel, Apple externals, and a few others such as LG's
+    /// UltraFine. Real brightness on those, and the only channel that can raise it as well as lower
+    /// it. On other monitors macOS can claim it and move nothing: see `choose`.
     case displayServices
     /// DDC/CI, through `MonitorLink`. The standard for third-party monitors, spoken over the video
     /// cable itself, so it moves the monitor's own backlight exactly as its buttons would.
@@ -23,7 +24,12 @@ enum BrightnessChannel: Equatable {
     /// What a display can actually do, established once by probing.
     struct Capabilities: Equatable {
         var isBuiltIn: Bool
+        /// Made by Apple, where macOS's word on brightness can be taken as it is.
+        var isApple: Bool = false
+        /// macOS says it can set this display's brightness. A claim, not a fact.
         var respondsToDisplayServices: Bool
+        /// Whether the display is being driven in HDR, which is where that claim is not believed.
+        var isInHDRMode: Bool = false
         var respondsToDDC: Bool
         /// Gamma is available for any display the Mac is driving, so this is false only where the
         /// display has gone away between probing and asking.
@@ -37,11 +43,22 @@ enum BrightnessChannel: Equatable {
     /// the signal — the backlight stays where it was, black stops being black, and the display's
     /// own menu still says 100%. It is a real fallback and a poor substitute, so it is used only
     /// when neither real channel answers.
+    ///
+    /// Between those two, the monitor's own answer beats macOS's claim to control it. An LG HDR
+    /// WQHD in HDR mode was seen to accept every `DisplayServices` value, read each one back, and
+    /// stay at 26% throughout. Only Apple's own displays are taken at macOS's word.
     static func choose(_ capabilities: Capabilities) -> BrightnessChannel {
-        if capabilities.respondsToDisplayServices { return .displayServices }
+        let isApples = capabilities.isBuiltIn || capabilities.isApple
+        if isApples, capabilities.respondsToDisplayServices { return .displayServices }
         // Never for the built-in panel: it has no DDC, and probing it wastes an I²C round trip on
         // every display refresh.
         if !capabilities.isBuiltIn, capabilities.respondsToDDC { return .ddc }
+        // The monitor didn't answer, so macOS's claim is all there is. It is real on an LG
+        // UltraFine. In HDR it is the claim that was caught being false, and dimming that says it
+        // is dimming beats a slider that moves nothing.
+        if capabilities.respondsToDisplayServices, !capabilities.isInHDRMode {
+            return .displayServices
+        }
         if capabilities.supportsGamma { return .gamma }
         return .unavailable
     }

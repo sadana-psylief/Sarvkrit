@@ -303,12 +303,14 @@ final class MonitorBrightnessTests: XCTestCase {
 
     /// No test here lets a display fall to gamma and then sets it: that would dim the real screen.
     private func makeControl(_ ports: [FakePort],
+                         identity: MonitorIdentity? = nil, isInHDRMode: Bool = false,
                          readBacklight: @escaping (CGDirectDisplayID) -> Float? = { _ in nil })
         -> BrightnessControl {
-        let identity = dell
+        let identity = identity ?? dell
         return BrightnessControl(
             defaults: UserDefaults(suiteName: "displays.\(UUID())")!,
-            link: makeLink(ports), readBacklight: readBacklight, identify: { _ in identity })
+            link: makeLink(ports), readBacklight: readBacklight, identify: { _ in identity },
+            isInHDRMode: { _ in isInHDRMode })
     }
 
     private func ask(_ control: BrightnessControl, _ displays: [ConnectedDisplay]) {
@@ -351,11 +353,80 @@ final class MonitorBrightnessTests: XCTestCase {
     }
 
     func testTheBuiltInPanelAndAppleDisplaysAreNeverAskedOverTheCable() {
-        let port = FakePort(dell)
+        let studio = MonitorIdentity(vendor: 1552, model: 1, serial: 1)
+        let port = FakePort(studio)
         let builtIn = ConnectedDisplay(id: 2, name: "Built-in", isBuiltIn: true)
-        ask(makeControl([port], readBacklight: { _ in 0.7 }), [external, builtIn])
-        ask(makeControl([port]), [builtIn])
+        let control = makeControl([port], identity: studio, readBacklight: { _ in 0.7 })
+        ask(control, [external, builtIn])
+        XCTAssertEqual(control.channel(for: external), .displayServices)
+        XCTAssertEqual(control.brightness(of: external), 0.7)
+        ask(makeControl([port], identity: studio), [builtIn])
         XCTAssertEqual(port.questions, 0)
+    }
+
+    func testAMonitorMacOSClaimsIsAskedAnywayAndItsAnswerWins() {
+        // macOS says 100%, the monitor says 50. The monitor is right.
+        for hdr in [false, true] {
+            let port = FakePort(dell)
+            let control = makeControl([port], isInHDRMode: hdr, readBacklight: { _ in 1 })
+            ask(control, [external])
+            XCTAssertEqual(control.channel(for: external), .ddc)
+            XCTAssertEqual(try XCTUnwrap(control.brightness(of: external)), 0.5, accuracy: 1e-6)
+            control.setBrightness(0.8, for: external)
+            waitUntil { port.written.last == 80 }
+        }
+    }
+
+    func testMacOSsNumberIsNotShownWhileTheMonitorIsBeingAsked() {
+        let control = makeControl([FakePort(dell)], readBacklight: { _ in 1 })
+        let answered = expectation(description: "answered")
+        control.askMonitors([external]) { answered.fulfill() }
+        XCTAssertTrue(control.isWaiting(for: external))
+        XCTAssertNil(control.brightness(of: external))
+        wait(for: [answered], timeout: 5)
+        XCTAssertEqual(try XCTUnwrap(control.brightness(of: external)), 0.5, accuracy: 1e-6)
+    }
+
+    func testASilentMonitorMacOSClaimsKeepsMacOSsSliderOutsideHDR() {
+        let port = FakePort(dell)
+        port.replies = []
+        var backlight: Float = 0.7
+        let control = makeControl([port], readBacklight: { _ in backlight > 0 ? backlight : nil })
+        ask(control, [external])
+        XCTAssertEqual(control.channel(for: external), .displayServices)
+        XCTAssertEqual(control.brightness(of: external), 0.7)
+
+        // Turned right down, which reads as no answer, and the panel opened again.
+        backlight = 0
+        ask(control, [external])
+        XCTAssertEqual(control.channel(for: external), .displayServices)
+    }
+
+    func testASilentMonitorMacOSClaimsInHDRIsDimmedAndSaysWhy() {
+        let port = FakePort(dell)
+        port.replies = []
+        let control = makeControl([port], isInHDRMode: true, readBacklight: { _ in 0.7 })
+        ask(control, [external])
+        XCTAssertEqual(control.channel(for: external), .gamma)
+        XCTAssertEqual(control.brightness(of: external), 1)
+        XCTAssertEqual(control.answer(from: external), .silent)
+    }
+
+    func testAClaimedMonitorThatGoesSilentLaterFollowsTheSameRule() {
+        for (hdr, expected) in [(false, BrightnessChannel.displayServices), (true, .gamma)] {
+            let port = FakePort(dell)
+            let control = makeControl([port], isInHDRMode: hdr, readBacklight: { _ in 0.7 })
+            ask(control, [external])
+            XCTAssertEqual(control.channel(for: external), .ddc)
+
+            let lost = expectation(description: "lost")
+            control.onMonitorLost = { lost.fulfill() }
+            port.refusals = .max
+            control.setBrightness(0.2, for: external)
+            wait(for: [lost], timeout: 5)
+            XCTAssertEqual(control.channel(for: external), expected)
+            XCTAssertEqual(control.answer(from: external), .silent)
+        }
     }
 
     func testAnAnswerOlderThanTheSliderDoesNotDragItBack() {

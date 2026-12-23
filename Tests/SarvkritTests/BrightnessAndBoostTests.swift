@@ -7,20 +7,46 @@ final class BrightnessAndBoostTests: XCTestCase {
 
     // MARK: - Choosing a brightness channel
 
-    private func capabilities(builtIn: Bool = false, displayServices: Bool = false,
+    private func capabilities(builtIn: Bool = false, apple: Bool = false,
+                              displayServices: Bool = false, hdr: Bool = false,
                               ddc: Bool = false, gamma: Bool = true)
         -> BrightnessChannel.Capabilities {
-        .init(isBuiltIn: builtIn, respondsToDisplayServices: displayServices,
-              respondsToDDC: ddc, supportsGamma: gamma)
+        .init(isBuiltIn: builtIn, isApple: apple, respondsToDisplayServices: displayServices,
+              isInHDRMode: hdr, respondsToDDC: ddc, supportsGamma: gamma)
     }
 
     func testRealBrightnessIsAlwaysPreferredToDimmingThePicture() {
         // Not a preference — honesty. The first two move the backlight, so 50% looks like 50% and
         // the display's own controls agree. Gamma leaves the backlight where it was.
-        XCTAssertEqual(BrightnessChannel.choose(capabilities(displayServices: true, ddc: true)),
+        XCTAssertEqual(BrightnessChannel.choose(capabilities(displayServices: true)),
                        .displayServices)
         XCTAssertEqual(BrightnessChannel.choose(capabilities(ddc: true)), .ddc)
         XCTAssertEqual(BrightnessChannel.choose(capabilities()), .gamma)
+    }
+
+    func testAMonitorsOwnAnswerBeatsMacOSClaimingIt() {
+        // An LG in HDR mode took every value macOS gave it, read each one back, and didn't move.
+        for hdr in [false, true] {
+            XCTAssertEqual(BrightnessChannel.choose(
+                capabilities(displayServices: true, hdr: hdr, ddc: true)), .ddc)
+        }
+    }
+
+    func testMacOSClaimingASilentMonitorIsBelievedOnlyOutsideHDR() {
+        XCTAssertEqual(BrightnessChannel.choose(capabilities(displayServices: true)),
+                       .displayServices, "an LG UltraFine, where the claim is real")
+        XCTAssertEqual(BrightnessChannel.choose(capabilities(displayServices: true, hdr: true)),
+                       .gamma)
+    }
+
+    func testApplesOwnDisplaysAreTakenAtMacOSsWord() {
+        for hdr in [false, true] {
+            XCTAssertEqual(BrightnessChannel.choose(
+                capabilities(builtIn: true, displayServices: true, hdr: hdr)), .displayServices)
+            XCTAssertEqual(BrightnessChannel.choose(
+                capabilities(apple: true, displayServices: true, hdr: hdr, ddc: true)),
+                           .displayServices)
+        }
     }
 
     func testTheBuiltInPanelIsNeverProbedForDDC() {

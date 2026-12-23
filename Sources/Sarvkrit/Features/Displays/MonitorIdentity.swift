@@ -24,6 +24,11 @@ struct MonitorIdentity: Hashable {
                   serial: CGDisplaySerialNumber(id))
     }
 
+    /// Apple's maker number, as Core Graphics reports it.
+    static let appleVendor: UInt32 = 0x0610
+
+    var isApple: Bool { vendor == Self.appleVendor }
+
     static let edidLength = 128
 
     /// What a monitor says about itself: the first block of its EDID.

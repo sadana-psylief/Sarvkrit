@@ -160,6 +160,11 @@ final class DisplaysFeature: Feature, ObservableObject {
         control.isWaiting(for: display)
     }
 
+    /// A monitor that would be asked over the cable, and hasn't been because the feature is off.
+    func isUnasked(_ display: ConnectedDisplay) -> Bool {
+        !isRunning && control.isAskedOverCable(display)
+    }
+
     /// What to say under a display's slider, where there is something to say.
     func explanation(for display: ConnectedDisplay) -> String? {
         if control.isWaiting(for: display) { return "Asking the monitor…" }
@@ -167,6 +172,7 @@ final class DisplaysFeature: Feature, ObservableObject {
     }
 
     func setBrightness(_ value: Float, for display: ConnectedDisplay) {
+        guard !control.isWaiting(for: display) else { return }
         control.setBrightness(value, for: display)
         // Reported back at the floor the gamma channel actually applies, not at what was asked for.
         // Dragging to 0 on a dimmed display leaves the screen at 15%, and a label reading "0%" over

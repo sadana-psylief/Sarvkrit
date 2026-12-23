@@ -3,8 +3,8 @@
 Moves the real brightness of third-party monitors from the Displays panel. Until now Sarvkrit could
 only darken the picture it sends them.
 
-*Status: written on a machine with no Swift compiler. It has not been compiled, no test has been
-run, and no monitor has been tried. The checks at the end are what stands between this and a merge.*
+*Status: compiled, and tried on one monitor: an LG HDR WQHD in HDR mode, on the HDMI socket of an M5
+Pro MacBook Pro running macOS 27.2.1. The checks at the end still need someone to look at the screen.*
 
 ## Why it's shaped like this
 
@@ -20,6 +20,11 @@ follows from it.
   candidate on each side.
 - **Believe nothing that isn't exactly right.** An empty bus can read back as zeros and report
   success. A reply counts only if every fixed byte and the checksum agree.
+- **Ask the monitor even when macOS claims it.** On that LG, macOS's own brightness call accepted
+  every value and read it back while the monitor stayed at 26%. So only Apple displays are taken at
+  macOS's word. Any other is asked first, and macOS's claim counts only if the monitor doesn't
+  answer and isn't in HDR mode. HDR is the likely cause, not a proven one. The claim is real on some
+  screens, such as LG's UltraFine, so it isn't dropped altogether.
 - **No level until the monitor answers.** The panel says "Asking the monitor…" instead of showing
   100% and then jumping.
 
@@ -33,6 +38,7 @@ follows from it.
 | Any port on an Intel Mac | Works where the graphics driver allows it. Reported not to on the 2018 mini's HDMI |
 | DisplayLink, AirPlay, Sidecar | Dims. There is no cable to speak over |
 | Apple displays that macOS controls | Unchanged. Never asked over the cable |
+| Other displays macOS says it controls | Asked first. If silent, macOS's slider, or dimming in HDR mode |
 | Most televisions, and monitors with DDC/CI off | Dims |
 | Two identical monitors, no serial numbers | Dims, both |
 | HDR mode, or a preset that locks brightness | The monitor may accept the message and ignore it |
@@ -44,9 +50,9 @@ Docks and adapters vary, and some drop these messages.
 
 | What happens | What Sarvkrit does |
 |---|---|
-| No answer when first asked | Four tries about 50 ms apart, then dims and says the monitor didn't answer. Asks again after 3 and 10 seconds, since a waking monitor is slow to listen, and whenever the panel opens |
+| No answer when first asked | Four tries about 50 ms apart, then macOS's slider where its claim is believed, or else dims and says the monitor didn't answer. Asks again after 3 and 10 seconds, since a waking monitor is slow to listen, and whenever the panel opens |
 | It says it has no brightness control | Dims and says so. Not retried by itself |
-| It stops answering during a drag | Four tries, then dims from 100% and says so. Retried as above |
+| It stops answering during a drag | Four tries, then the same choice, with dimming starting from 100%. Retried as above |
 | It comes back while the picture is dimmed | The dimming is undone and the slider becomes the real one |
 | The call never returns | Called stuck, as above |
 
@@ -79,11 +85,14 @@ trying that socket made some monitors misbehave.
 
 ## Not confirmed
 
-- That Core Graphics reports the same maker, model and serial as the monitor's EDID. If it doesn't,
-  the monitor is never matched and dims. **This is the first thing to look at if nothing works.**
+- That Core Graphics always reports the same maker, model and serial as the monitor's EDID. It does
+  on the LG. Where it doesn't, the monitor is never matched. **This is the first thing to look at if
+  nothing works.**
+- That HDR mode is why macOS's claim was false. The LG was not tried with HDR off, and no UltraFine
+  has been tried at all.
 - That the converter chip check recognises the M1 HDMI socket.
 - Anything on Intel. The Mac this will be tried on is Apple silicon.
-- macOS 27. MonitorControl supports it, but nothing here has run on it.
+- macOS 27 beyond that one Mac and monitor.
 
 ## Found on the way
 

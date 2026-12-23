@@ -9,11 +9,12 @@ import os
 /// Like the temperature sensors it is undocumented but unprivileged: no root, no prompt, nothing
 /// leaves the Mac. macOS ships no public API for setting the brightness of a display.
 ///
-/// Third-party monitors are asked over the video cable, through `MonitorLink`. That one is slow and
+/// Third-party monitors are asked over the video cable, through `MonitorLink`, even where
+/// `DisplayServices` claims them, because that claim can be false. That one is slow and
 /// can fail by hanging instead of returning, so it never runs here: this type remembers what each
 /// monitor last answered, and `askMonitors` is how it finds out. Until a monitor has answered it has
-/// no brightness to show, and if it never does it falls to gamma, which works everywhere and says
-/// what it is.
+/// no brightness to show. If it never does, `BrightnessChannel.choose` decides whether macOS's claim
+/// is worth believing, and otherwise it falls to gamma, which works everywhere and says what it is.
 ///
 /// Call everything from the main thread.
 final class BrightnessControl {
@@ -69,18 +70,21 @@ final class BrightnessControl {
     private let link: MonitorLink
     private let readBacklight: (CGDirectDisplayID) -> Float?
     private let identify: (CGDirectDisplayID) -> MonitorIdentity
+    private let isInHDRMode: (CGDirectDisplayID) -> Bool
 
     /// - Parameters:
-    ///   - readBacklight: how to read a display macOS can control itself. Injected, like `identify`,
-    ///     so the monitor path can be tested without a monitor.
+    ///   - readBacklight: how to read a display macOS says it can control. Injected, like `identify`
+    ///     and `isInHDRMode`, so the monitor path can be tested without a monitor.
     init(defaults: UserDefaults = .standard,
          link: MonitorLink = MonitorLink(),
          readBacklight: @escaping (CGDirectDisplayID) -> Float? = BrightnessControl.readDisplayServices,
-         identify: @escaping (CGDirectDisplayID) -> MonitorIdentity = { MonitorIdentity(display: $0) }) {
+         identify: @escaping (CGDirectDisplayID) -> MonitorIdentity = { MonitorIdentity(display: $0) },
+         isInHDRMode: @escaping (CGDirectDisplayID) -> Bool = BrightnessControl.readHDRMode) {
         self.defaults = defaults
         self.link = link
         self.readBacklight = readBacklight
         self.identify = identify
+        self.isInHDRMode = isInHDRMode
         link.onSilence = { [weak self] id in
             guard let self, self.asked.contains(id) else { return }
             self.record(.silent, for: id)
@@ -94,6 +98,10 @@ final class BrightnessControl {
     }
 
     private var channels: [CGDirectDisplayID: BrightnessChannel] = [:]
+    /// Displays macOS has claimed since the last `invalidate`. Kept because `readDisplayServices`
+    /// can't tell a backlight at zero from no answer, and channels are chosen again after every
+    /// question: a display turned right down must not lose its slider for it.
+    private var claimed: Set<CGDirectDisplayID> = []
 
     /// What each monitor said when it was last asked.
     private var answers: [CGDirectDisplayID: MonitorAnswer] = [:]
@@ -115,15 +123,32 @@ final class BrightnessControl {
         if let known = channels[display.id] { return known }
         let chosen = BrightnessChannel.choose(.init(
             isBuiltIn: display.isBuiltIn,
-            respondsToDisplayServices: readBacklight(display.id) != nil,
+            isApple: identify(display.id).isApple,
+            respondsToDisplayServices: isClaimed(display.id),
+            isInHDRMode: isInHDRMode(display.id),
             respondsToDDC: monitorBrightness(display.id) != nil))
         channels[display.id] = chosen
         return chosen
     }
 
+    private func isClaimed(_ id: CGDirectDisplayID) -> Bool {
+        if claimed.contains(id) { return true }
+        guard readBacklight(id) != nil else { return false }
+        claimed.insert(id)
+        return true
+    }
+
+    /// Whether this display is one to ask over the cable: every external, except an Apple one that
+    /// macOS controls. What macOS claims about anyone else's monitor doesn't excuse it.
+    func isAskedOverCable(_ display: ConnectedDisplay) -> Bool {
+        guard !display.isBuiltIn else { return false }
+        return !(identify(display.id).isApple && channel(for: display) == .displayServices)
+    }
+
     /// Forgets what it learned, for when displays are plugged or unplugged.
     func invalidate() {
         channels.removeAll()
+        claimed.removeAll()
         answers.removeAll()
         asked.removeAll()
         question += 1
@@ -132,12 +157,10 @@ final class BrightnessControl {
     // MARK: - Monitors
 
     /// Asks every external monitor for its brightness, and calls back once they have all answered
-    /// or been given up on. Only external displays macOS can't set itself: an Apple display has a
+    /// or been given up on. See `isAskedOverCable` for which those are: an Apple display has a
     /// better channel, and the built-in panel has nobody to ask.
     func askMonitors(_ displays: [ConnectedDisplay], completion: @escaping () -> Void) {
-        let monitors = displays.filter {
-            !$0.isBuiltIn && channel(for: $0) != .displayServices
-        }
+        let monitors = displays.filter(isAskedOverCable)
         guard !monitors.isEmpty else { return completion() }
 
         asked = Set(monitors.map(\.id))
@@ -195,15 +218,15 @@ final class BrightnessControl {
 
     /// 0…1, or `nil` where the display has no readable brightness.
     func brightness(of display: ConnectedDisplay) -> Float? {
+        // Not full, not macOS's number, not anything: which kind of slider this will be is not
+        // known until the monitor answers, and they do not start from the same place.
+        guard !isWaiting(for: display) else { return nil }
         switch channel(for: display) {
         case .displayServices:
             return readBacklight(display.id)
         case .ddc:
             return monitorBrightness(display.id)?.fraction
         case .gamma:
-            // Not full, not anything: whether this slider will be a backlight or a dimmer is not
-            // known until the monitor answers, and they do not start from the same place.
-            guard !isWaiting(for: display) else { return nil }
             // The dim factor *is* the brightness as far as the user is concerned, and it starts at
             // full because that is the state the Mac was found in.
             return gammaFactors[display.id].map { max(Self.minimumGamma, $0) } ?? 1
@@ -213,6 +236,8 @@ final class BrightnessControl {
     }
 
     func setBrightness(_ value: Float, for display: ConnectedDisplay) {
+        // There is no slider to move yet, and no knowing what it would move.
+        guard !isWaiting(for: display) else { return }
         let clamped = min(1, max(0, value))
         switch channel(for: display) {
         case .displayServices:
@@ -243,6 +268,20 @@ final class BrightnessControl {
         guard value > 0 else { return nil }
         return value
     }
+
+    /// Whether macOS is driving a display in HDR mode.
+    ///
+    /// Private, and resolved like the rest. The public headroom figures on `NSScreen` answer a
+    /// different question: they are above 1 for the built-in panel too, which has no HDR mode to be
+    /// in. If this ever goes away the answer is no, and macOS's claim is believed as it used to be.
+    static func readHDRMode(_ id: CGDirectDisplayID) -> Bool { hdrMode?(id) ?? false }
+
+    private static let hdrMode: (@convention(c) (CGDirectDisplayID) -> Bool)? = {
+        guard let handle = dlopen(
+            "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY),
+              let symbol = dlsym(handle, "SLSDisplayIsHDRModeEnabled") else { return nil }
+        return unsafeBitCast(symbol, to: (@convention(c) (CGDirectDisplayID) -> Bool).self)
+    }()
 
     // MARK: - Gamma
 
