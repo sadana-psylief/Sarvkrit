@@ -2,7 +2,7 @@
 
 The things macOS does differently than you'd expect — fixed. A menu bar app.
 
-Twenty-seven features, each an independent toggle you can turn on or off at any time. Nothing runs
+Twenty-eight features, each an independent toggle you can turn on or off at any time. Nothing runs
 unless you switch it on, and turning something off stops it immediately.
 
 ```
@@ -635,9 +635,10 @@ prompts for this normally.
 Sarvkrit by hand in System Settings → Privacy & Security → Full Disk Access. Sarvkrit tells you when
 it's missing and links you there, rather than silently doing nothing.
 
-**Notifications** — Water Reminder only, asked the first time you switch it on. Say no and the
-reminders still work, as the menu bar drop alone. Sarvkrit asks for banners only, never sound, and
-sends them as ordinary notifications, never time-sensitive ones, so Focus holds them back. Telling
+**Notifications** — Water Reminder, asked the first time you switch it on, and File Rules, asked the
+first time a **Notify** rule has something to say. Say no and the reminders still work, as the menu
+bar drop alone, and the rule's other actions still run. Sarvkrit asks for banners only, never sound,
+and sends them as ordinary notifications, never time-sensitive ones, so Focus holds them back. Telling
 whether you're at the Mac or on a call needs nothing extra: idle time is read without Accessibility,
 and the camera and microphone are checked for *in use*, never opened.
 
