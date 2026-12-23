@@ -228,7 +228,7 @@ func dmgBackground(scale: CGFloat) -> CGContext {
     text("Drag Sarvkrit into Applications",
          .systemFont(ofSize: 13 * scale, weight: .medium), inkSoft, in: ctx,
          at: CGPoint(x: 0, y: 54 * scale), centredOn: w)
-    text("Nineteen features. Nothing runs unless you switch it on.",
+    text("Twenty-eight features. Nothing runs unless you switch it on.",
          .systemFont(ofSize: 11 * scale, weight: .regular),
          inkSoft.withAlphaComponent(0.8), in: ctx,
          at: CGPoint(x: 0, y: 32 * scale), centredOn: w)
