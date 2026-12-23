@@ -13,8 +13,20 @@ struct ClipboardDetailView: View {
         Form {
             Section {
                 Toggle("Enable Clipboard History", isOn: app.binding(for: feature))
+                LabeledContent("Open history") {
+                    ShortcutRecorderView(
+                        action: ClipboardShortcutAction.open,
+                        current: feature.settings.openShortcut,
+                        existing: [:],
+                        // Delete clears a binding elsewhere; here it puts the default back, so the
+                        // list can never be left without a way to open it.
+                        onRecord: { shortcut in
+                            feature.update { $0.openShortcut = shortcut ?? ClipboardHotkey.defaultOpen }
+                        },
+                        onRecordingChanged: { _ in })
+                }
             } footer: {
-                Text("⌘⇧C opens the list at your cursor, then ⌘1–5 pick an entry. ⌃⌥1–5 paste the first five without opening it — ⌘1–5 can't work globally because your browser uses it for tabs.")
+                Text("\(feature.settings.openShortcut.displayString) opens the list at your cursor, then ⌘1–5 pick an entry. ⌃⌥1–5 paste the first five without opening it — ⌘1–5 can't work globally because your browser uses it for tabs.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

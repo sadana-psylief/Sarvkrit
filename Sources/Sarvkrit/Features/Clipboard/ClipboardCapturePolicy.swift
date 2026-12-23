@@ -20,6 +20,9 @@ struct ClipboardSettings: Equatable {
     var showAppIcons = true
     var highlightMatches = true
 
+    // Shortcut
+    var openShortcut = ClipboardHotkey.defaultOpen
+
     var maxItemSizeBytes: Int? {
         maxItemSizeMB > 0 ? maxItemSizeMB * 1_048_576 : nil
     }

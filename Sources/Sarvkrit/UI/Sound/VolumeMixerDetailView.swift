@@ -10,9 +10,12 @@ struct VolumeMixerDetailView: View {
             Section {
                 Toggle("Volume Mixer", isOn: app.binding(for: feature))
             } footer: {
-                Text("Give each app its own volume and output. Apps appear while they're playing.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: Theme.Space.sm) {
+                    Text("Give each app its own volume and output. Apps appear while they're playing.")
+                    Text(VolumeMixerFeature.recordingDisclaimer)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
 
             if feature.permissionLooksDenied {

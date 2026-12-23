@@ -7,15 +7,15 @@ import os
 
 /// Clipboard history: capture, hotkeys, and paste.
 ///
-/// The first feature to use the shared tap's `.swallow` decision — ⌘⇧C has to be taken from the app
+/// The first feature to use the shared tap's `.swallow` decision — the open shortcut has to be taken from the app
 /// underneath, or the picker opens *and* the app sees the shortcut.
 final class ClipboardFeature: EventTapFeature, ObservableObject {
     let id = "clipboard-history"
     let category = FeatureCategory.clipboard
     let title = "Clipboard History"
     let summary = "Keep and re-paste what you copy"
-    let details = """
-        Keeps what you copy so you can paste it again later. Press ⌘⇧C to open the list at your \
+    var details: String { """
+        Keeps what you copy so you can paste it again later. Press \(settings.openShortcut.displayString) to open the list at your \
         cursor, type to search, and press Return to paste — or ⌘1 through ⌘5 to pick one directly.
 
         ⌃⌥1 through ⌃⌥5 paste the first five entries without opening anything. That combination \
@@ -25,9 +25,9 @@ final class ClipboardFeature: EventTapFeature, ObservableObject {
         Copies that a password manager marks as confidential are never recorded — not stored and \
         then hidden, but never read at all. Apps you add to the ignore list are skipped the same \
         way, which is worth doing for password managers that don't set that marker correctly.
-        """
+        """ }
     let symbolName = "doc.on.clipboard"
-    let shortcutHint: String? = "⌘⇧C"
+    var shortcutHint: String? { settings.openShortcut.displayString }
 
     /// No Accessibility for the *history* — but the hotkeys and the synthetic ⌘V both need the
     /// event tap, so the feature as a whole does.
@@ -58,6 +58,15 @@ final class ClipboardFeature: EventTapFeature, ObservableObject {
         self.store = store
         self.defaults = defaults
         self.settings = Self.loadSettings(from: defaults)
+        publishOpenShortcut()
+    }
+
+    /// Shares the binding with `ShortcutConflict`. Skipped for the test host's own copy, which
+    /// reads the developer's real settings: a rebound shortcut there would break every test that
+    /// expects the default.
+    private func publishOpenShortcut() {
+        guard !AppIdentity.isRunningTests || defaults !== UserDefaults.standard else { return }
+        ClipboardHotkey.openShortcut = settings.openShortcut
     }
 
     // MARK: - Lifecycle
@@ -87,6 +96,7 @@ final class ClipboardFeature: EventTapFeature, ObservableObject {
         guard copy != settings else { return }
         objectWillChange.send()
         settings = copy
+        publishOpenShortcut()
         saveSettings()
     }
 
@@ -106,6 +116,8 @@ final class ClipboardFeature: EventTapFeature, ObservableObject {
             "previewDelayMilliseconds": settings.previewDelayMilliseconds,
             "showAppIcons": settings.showAppIcons,
             "highlightMatches": settings.highlightMatches,
+            "openShortcutKeyCode": settings.openShortcut.keyCode,
+            "openShortcutModifiers": settings.openShortcut.modifiers,
         ]
         defaults.set(encoded, forKey: Self.settingsKey)
     }
@@ -129,6 +141,11 @@ final class ClipboardFeature: EventTapFeature, ObservableObject {
         settings.previewDelayMilliseconds = raw["previewDelayMilliseconds"] as? Int ?? 1_500
         settings.showAppIcons = raw["showAppIcons"] as? Bool ?? true
         settings.highlightMatches = raw["highlightMatches"] as? Bool ?? true
+        if let keyCode = (raw["openShortcutKeyCode"] as? NSNumber)?.int64Value,
+           let modifiers = (raw["openShortcutModifiers"] as? NSNumber)?.uint64Value {
+            settings.openShortcut = WindowShortcut(
+                keyCode: keyCode, modifiers: CGEventFlags(rawValue: modifiers))
+        }
         return settings
     }
 
@@ -195,7 +212,8 @@ final class ClipboardFeature: EventTapFeature, ObservableObject {
             return swallowedKeyDowns.remove(keyCode) != nil ? .swallow : .pass
         }
         guard type == .keyDown else { return .pass }
-        guard let hotkey = ClipboardHotkey.match(keyCode: keyCode, flags: event.flags) else {
+        guard let hotkey = ClipboardHotkey.match(keyCode: keyCode, flags: event.flags,
+                                                 open: settings.openShortcut) else {
             return .pass
         }
 

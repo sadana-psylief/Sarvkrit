@@ -37,6 +37,12 @@ struct VolumeMixerTrayView: View {
                 // apps playing at once and a panel taller than the screen.
                 .frame(height: CGFloat(feature.processes.count) * Theme.Metrics.panelRowHeight)
             }
+
+            // Not while permission looks refused: nothing is being taken in then, and the notice
+            // above already says what to do.
+            if !feature.permissionLooksDenied {
+                disclaimer
+            }
         }
     }
 
@@ -47,6 +53,16 @@ struct VolumeMixerTrayView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.Metrics.rowInset)
             .frame(height: 30)
+    }
+
+    private var disclaimer: some View {
+        Text(VolumeMixerFeature.shortRecordingDisclaimer)
+            .font(.system(size: Theme.Typography.caption))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.Metrics.rowInset)
+            .padding(.vertical, Theme.Space.sm)
     }
 
     private var notice: some View {

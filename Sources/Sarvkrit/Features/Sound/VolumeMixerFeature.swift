@@ -32,6 +32,18 @@ final class VolumeMixerFeature: Feature, ObservableObject {
         you'll be asked to allow it. Nothing is written down or sent anywhere; the audio is scaled \
         and passed straight on.
         """
+    /// Why macOS says Sarvkrit is recording audio, said where the mixer is used so the notice
+    /// doesn't come as a surprise. About the mixer only: a screen recording with System Audio
+    /// switched on does save audio.
+    static let recordingDisclaimer = """
+        macOS may say Sarvkrit is recording audio. That's because Volume Mixer has to take in an \
+        app's sound to change its volume. It saves and sends nothing: the sound goes straight to \
+        your speakers or headphones. This only happens while an app you've changed is \
+        playing.
+        """
+    /// The same, short enough for the menu bar panel.
+    static let shortRecordingDisclaimer =
+        "macOS may call this recording audio. Volume Mixer passes the sound through and saves nothing."
     let symbolName = "slider.vertical.3"
     let requirements: Set<Requirement> = [.audioCapture]
 

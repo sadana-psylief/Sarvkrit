@@ -6,7 +6,7 @@ import Foundation
 /// Split out so the exact modifier discipline is a table of test cases. Being too permissive here
 /// means swallowing keystrokes that belong to whatever app the user is actually typing in.
 enum ClipboardHotkey: Equatable {
-    /// ⌘⇧C — open the picker at the cursor.
+    /// ⌘⇧C by default — open the picker at the cursor. Rebindable in the Clipboard pane.
     case open
     /// ⌃⌥1…5 — paste that entry straight away, no UI.
     case pasteIndex(Int)
@@ -15,11 +15,19 @@ enum ClipboardHotkey: Equatable {
     static let keyC: Int64 = 8
     static let digitKeyCodes: [Int64] = [18, 19, 20, 21, 23]   // 1, 2, 3, 4, 5
 
-    static func match(keyCode: Int64, flags: CGEventFlags) -> ClipboardHotkey? {
+    /// What ships: ⌘⇧C.
+    static let defaultOpen = WindowShortcut(keyCode: keyC, modifiers: [.maskCommand, .maskShift])
+
+    /// The binding in force, kept here so `ShortcutConflict` can warn about it from other panes.
+    /// Set by `ClipboardFeature` whenever its settings load or change.
+    static var openShortcut = defaultOpen
+
+    static func match(keyCode: Int64, flags: CGEventFlags,
+                      open: WindowShortcut = openShortcut) -> ClipboardHotkey? {
         let modifiers = flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl])
 
-        // ⌘⇧C to open. Command and shift, and nothing else — ⌘⌥⇧C belongs to somebody else.
-        if keyCode == keyC, modifiers == [.maskCommand, .maskShift] { return .open }
+        // The open shortcut, exactly — ⌘⇧C must not fire on ⌘⌥⇧C, which belongs to somebody else.
+        if open.matches(keyCode: keyCode, flags: modifiers) { return .open }
 
         // ⌃⌥ + digit for global direct paste.
         //
@@ -43,4 +51,10 @@ enum ClipboardHotkey: Equatable {
               let position = digitKeyCodes.firstIndex(of: keyCode) else { return nil }
         return position + 1
     }
+}
+
+/// The clipboard's one rebindable shortcut, as an owner the shared recorder understands.
+enum ClipboardShortcutAction: ShortcutOwner {
+    case open
+    var shortcutTitle: String { "Open Clipboard History" }
 }
