@@ -2,7 +2,7 @@
 
 The things macOS does differently than you'd expect — fixed. A menu bar app.
 
-Twenty-eight features, each an independent toggle you can turn on or off at any time. Nothing runs
+Twenty-nine features, each an independent toggle you can turn on or off at any time. Nothing runs
 unless you switch it on, and turning something off stops it immediately.
 
 ```
@@ -307,6 +307,17 @@ you need it. Lock Mode makes it ignore clicks so you can work through it — and
 can't be clicked to unlock, **⌃⇧P** unlocks every pinned shot and one draws a coloured border while
 locked. Needs no permissions at all.
 
+#### Colour Picker
+
+Press **⌃⇧C** and the pointer becomes a magnifier. Click any point on screen and its colour is
+copied, as **HEX**, **RGB**, **HSL** or **SwiftUI**. **⎋** cancels. The shortcut and the format are
+yours to change, and the last ten colours are kept in its pane, where any of them can be copied again
+in any format.
+
+Colours are given in sRGB. A wide-colour display can show some that sRGB can't, and those come out as
+the nearest edge. Needs no permissions, not even Screen Recording: the magnifier is macOS's own, and
+it tells Sarvkrit only the colour you clicked.
+
 **⌃⇧⎋ always clears the screen.** Everything in this category floats above your other windows, and
 one thing deliberately ignores clicks, so there is one shortcut that means *get all of it off my
 screen* — overlays, pinned shots, the capture bar, whatever state any of it is in. It's registered
@@ -560,6 +571,7 @@ that copy, so that swapping the file for another one in between is not a way in.
 | **⌃⇧5** | Anywhere | All-In-One: pick a mode, a size and a timer |
 | **⌃⇧S** | Anywhere | Scrolling capture |
 | **⌃⇧T** | Anywhere | Copy text from the screen |
+| **⌃⇧C** | Anywhere | Copy the colour of a point on screen |
 | **⌃⇧Z** | Anywhere | Bring back the last capture overlay you dismissed |
 | **⌃⇧H** | Anywhere | Hide the capture overlays until the next shot |
 | **⌃⇧P** | Anywhere | Pin the clipboard image, or unlock every pinned shot |
@@ -643,8 +655,8 @@ and sends them as ordinary notifications, never time-sensitive ones, so Focus ho
 whether you're at the Mac or on a call needs nothing extra: idle time is read without Accessibility,
 and the camera and microphone are checked for *in use*, never opened.
 
-**Nothing at all** — Keep Awake, Displays, System Monitor and the audio device switcher ask for no
-permission of any kind. Two of them read through private but *unprivileged* interfaces, which is
+**Nothing at all** — Colour Picker, Keep Awake, Displays, System Monitor and the audio device switcher
+ask for no permission of any kind. Two of them read through private but *unprivileged* interfaces, which is
 described where each one is: see [System Monitor](#system-monitor) for temperatures and
 [Displays](#displays) for brightness.
 

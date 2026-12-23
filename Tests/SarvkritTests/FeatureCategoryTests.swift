@@ -38,6 +38,7 @@ final class FeatureCategoryTests: XCTestCase {
         XCTAssertEqual(byID["screenshot"], .capture)
         XCTAssertEqual(byID["screen-recording"], .capture)
         XCTAssertEqual(byID["pin-to-screen"], .capture)
+        XCTAssertEqual(byID["colour-picker"], .capture)
         XCTAssertEqual(byID["audio-switcher"], .sound)
         XCTAssertEqual(byID["mute-microphone"], .sound)
         XCTAssertEqual(byID["music-blocker"], .sound)
@@ -121,6 +122,8 @@ final class FeatureCategoryTests: XCTestCase {
                 "clipboard-history", "file-rules", "trash-cleanup", "app-sweep", "keep-awake",
                 "window-management", "text-snippets", "shelf", "screenshot", "screen-recording",
                 "pin-to-screen",
+                // Colour Picker has a shortcut, a format and the last few colours.
+                "colour-picker",
                 "audio-switcher",
                 "mute-microphone", "music-blocker", "volume-mixer", "privacy-guard",
                 // Displays lists what is connected and which channel each one answers on, which

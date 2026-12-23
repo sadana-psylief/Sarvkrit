@@ -54,6 +54,7 @@ final class GlobalHotkey {
         static let aiCustomPrompt: UInt32 = 20
         static let aiQuickQuestion: UInt32 = 21
         static let openPath: UInt32 = 22
+        static let colourPicker: UInt32 = 23
         /// Saved AI prompts take 100, 101, … — one per prompt, so the list can grow.
         static let aiPromptsBase: UInt32 = 100
     }

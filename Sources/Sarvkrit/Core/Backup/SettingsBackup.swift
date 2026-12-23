@@ -117,6 +117,9 @@ struct SettingsBackup {
         "recording.microphone": .string,
         "recording.countdown": .number,
 
+        "colourPicker.format": .string,
+        "colourPicker.shortcut": .data,
+
         "shelf.opensFromScreenEdge": .bool,
         "shelf.screenEdge": .string,
         "shelf.globalShortcut": .bool,
@@ -197,6 +200,7 @@ struct SettingsBackup {
         "sound.micRestoreVolume", "privacy.restoreVolume",
         // Counts, caches and where things were last left.
         "sound.musicBlockedCount", "appSweep.inventory", "screenshot.editor.recentEmoji",
+        "colourPicker.recent",
         "screenshot.lastMode", "screenshot.lastWidth", "screenshot.lastHeight",
         "screenshot.lastAspectLocked", "screenshot.lastSelection", "recording.lastArea",
         "waterReminder.lastNotification", "waterReminder.ignoredNotifications",
