@@ -494,6 +494,98 @@ final class StudioExportTests: XCTestCase {
         }
     }
 
+    /// The same, for somebody who changes their mind while frames are being drawn.
+    func testCancellingPartwayStopsAndLeavesNoFile() async throws {
+        let bundle = try makeRecording(seconds: 4)
+        let project = try project(over: bundle, seconds: 4)
+        let destination = directory.appendingPathComponent("out.mp4")
+        let exporter = StudioExporter()
+        let progress = LockedBox()
+
+        do {
+            try await exporter.export(
+                project: project, events: EventLog(), recording: bundle, preset: .sharpest,
+                to: destination, onProgress: { step in
+                    progress.set(step.fraction)
+                    if step.completed == 5 { Task { await exporter.cancel() } }
+                })
+            XCTFail("a cancelled export should throw")
+        } catch {
+            XCTAssertEqual(error as? StudioExporter.ExportError, .cancelled)
+            XCTAssertLessThan(progress.value, 1)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+        }
+    }
+
+    // MARK: - Several frames at once
+
+    /// `makeRecording` goes through the recorder, which works in real time and drops what arrives
+    /// faster, so most of its frames are repeats. This waits for each one.
+    private func writeEveryFrame(to url: URL, seconds: Double) async throws {
+        try FileManager.default.removeItem(at: url)
+        let size = CGSize(width: 160, height: 120)
+        let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height),
+        ])
+        writer.add(input)
+        XCTAssertTrue(writer.startWriting())
+        writer.startSession(atSourceTime: .zero)
+        for index in 0..<Int(seconds * 60) {
+            while !input.isReadyForMoreMediaData {
+                try await Task.sleep(nanoseconds: 1_000_000)
+            }
+            XCTAssertTrue(input.append(try sample(at: Double(index) / 60, size: size)))
+        }
+        input.markAsFinished()
+        await writer.finishWriting()
+    }
+
+    /// Frames are drawn side by side and finish in any order; the file has to have them in theirs.
+    /// The recording gets steadily brighter, so a frame out of place is a step back down.
+    func testFramesStayInOrder() async throws {
+        let bundle = try makeRecording(seconds: 2)
+        try await writeEveryFrame(to: bundle.screenURL, seconds: 2)
+        let destination = directory.appendingPathComponent("out.mp4")
+        try await StudioExporter().export(
+            project: try project(over: bundle, seconds: 2), events: EventLog(), recording: bundle,
+            preset: .sharpest, to: destination, onProgress: { _ in })
+
+        let asset = AVURLAsset(url: destination)
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(
+            track: try XCTUnwrap(tracks.first),
+            outputSettings: [kCVPixelBufferPixelFormatTypeKey as String:
+                                kCVPixelFormatType_32BGRA])
+        reader.add(output)
+        reader.startReading()
+
+        var levels: [Int] = []
+        while let sample = output.copyNextSampleBuffer() {
+            guard let buffer = CMSampleBufferGetImageBuffer(sample) else { continue }
+            CVPixelBufferLockBaseAddress(buffer, .readOnly)
+            defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+            let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(buffer))
+            let middle = CVPixelBufferGetHeight(buffer) / 2 * CVPixelBufferGetBytesPerRow(buffer)
+                + CVPixelBufferGetWidth(buffer) / 2 * 4
+            levels.append(Int(base.load(fromByteOffset: middle, as: UInt8.self)))
+        }
+        XCTAssertEqual(levels.count, 120)
+        for (index, pair) in zip(levels, levels.dropFirst()).enumerated() {
+            // One level of slack: the encoder rounds.
+            XCTAssertGreaterThanOrEqual(pair.1, pair.0 - 1, "frame \(index + 1) is out of order")
+        }
+        XCTAssertGreaterThan(try XCTUnwrap(levels.last) - levels[0], 80)
+    }
+
+    func testTheNumberOfFramesAtOnceSuitsTheMac() {
+        XCTAssertEqual(StudioExporter.framesAtOnce(cores: 1), 1)
+        XCTAssertEqual(StudioExporter.framesAtOnce(cores: 8), 6)
+        XCTAssertEqual(StudioExporter.framesAtOnce(cores: 32), 8)
+    }
+
     // MARK: - Through the queue
 
     /// **Two real exports, queued together, run in turn and both play.** The queue's own tests use

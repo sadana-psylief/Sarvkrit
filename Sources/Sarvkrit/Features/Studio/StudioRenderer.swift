@@ -11,6 +11,10 @@ struct FrameSources {
     /// The decoded screen frame at this instant. Nil renders the surround alone, which is what a
     /// scrub past the end of the recording should show rather than black.
     var screen: CGImage?
+    /// The same frame already cropped, zoomed and scaled to where it lands, when the caller had the
+    /// time to do it beforehand. Nil draws `screen` directly; the two differ by a level or two of
+    /// rounding along the picture's edge and nowhere else.
+    var scaledScreen: StudioRenderer.ScaledScreen?
     var camera: CGImage?
     var wallpaper: CGImage?
     /// Bitmaps for pointers that could not be recognised, keyed by hash.
@@ -255,7 +259,8 @@ enum StudioRenderer {
         BackgroundCompositor.drawSurround(style: scaled, canvas: rect, imageRect: imageRect,
                                           in: scratch,
                                           sources: .init(base: sources.screen,
-                                                         wallpaper: sources.wallpaper))
+                                                         wallpaper: sources.wallpaper,
+                                                         backdrop: sources.scaledScreen?.backdrop))
         guard let image = scratch.makeImage() else { return }
         cache.background = image
         cache.backgroundKey = key
@@ -281,8 +286,22 @@ enum StudioRenderer {
     private static func drawScreen(project: StudioProject, transform: ZoomTransform,
                                    imageRect: CGRect, sources: FrameSources,
                                    in context: CGContext) {
+        if let scaled = sources.scaledScreen {
+            // Already at this context's own pixels, so this is a copy and must not be a resample.
+            context.saveGState()
+            context.interpolationQuality = .none
+            context.drawFlipped(scaled.image, in: scaled.rect)
+            context.restoreGState()
+            return
+        }
         guard let screen = sources.screen else { return }
+        drawScreen(screen, project: project, transform: transform, imageRect: imageRect,
+                   in: context)
+    }
 
+    private static func drawScreen(_ screen: CGImage, project: StudioProject,
+                                   transform: ZoomTransform, imageRect: CGRect,
+                                   in context: CGContext) {
         // The crop is applied first and the zoom on top of it, so a project that was cropped and
         // then zoomed frames what the user saw when they set the zoom.
         let full = CGRect(origin: .zero, size: project.canvasSize)
@@ -298,6 +317,56 @@ enum StudioRenderer {
         context.interpolationQuality = .high
         context.drawFlipped(piece, in: imageRect)
         context.restoreGState()
+    }
+
+    /// The recording's picture for one frame, at the pixels it will occupy.
+    struct ScaledScreen {
+        fileprivate let image: CGImage
+        /// The blurred background made from the same picture, for a project that has one.
+        fileprivate let backdrop: CGImage?
+        /// Where `image` goes, in canvas points: whole pixels of the output.
+        fileprivate let rect: CGRect
+    }
+
+    /// Crops, zooms, scales and colour-matches the recording's picture for one frame of an export.
+    ///
+    /// **This is nearly all the work in a frame, and the only part that may run on several threads
+    /// at once.** CoreGraphics gets antialiased shapes wrong now and then when many threads draw
+    /// them together: a wash or a mask off by up to a hundred levels in one frame out of thousands.
+    /// So this only draws pictures, with no clip, no path and no text, and everything that has an
+    /// edge stays in `draw`, one frame at a time.
+    static func scaledScreen(_ screen: CGImage, project: StudioProject, sourceTime: TimeInterval,
+                             events: EventLog, canvas: CGSize, imageRect: CGRect, output: CGSize,
+                             clipSource: Range<TimeInterval>? = nil) -> ScaledScreen? {
+        guard canvas.width > 0, canvas.height > 0 else { return nil }
+        // A blurred background is made from the same picture and costs as much again.
+        var backdrop: CGImage?
+        if case .blurred(let blur) = project.background.fill {
+            backdrop = BlurredBackdrop.draw(screen, size: canvas, blur: blur)
+        }
+        let geometry = screenGeometry(project: project, sourceTime: sourceTime, events: events,
+                                      imageRect: imageRect, clipSource: clipSource)
+        let scaleX = output.width / canvas.width, scaleY = output.height / canvas.height
+        let place = geometry.screenRect
+        let pixels = CGRect(x: place.minX * scaleX, y: place.minY * scaleY,
+                            width: place.width * scaleX, height: place.height * scaleY).integral
+        // BGRA, the order the exporter's pixel buffers are in, so drawing it there is a copy.
+        guard pixels.width >= 1, pixels.height >= 1,
+              let context = CGContext(
+                data: nil, width: Int(pixels.width), height: Int(pixels.height),
+                bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+                    | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+        // The exporter's own space, moved by whole pixels, so the resampling falls the same way.
+        context.translateBy(x: -pixels.minX, y: pixels.maxY)
+        context.scaleBy(x: scaleX, y: -scaleY)
+        drawScreen(screen, project: project, transform: geometry.transform, imageRect: place,
+                   in: context)
+        guard let image = context.makeImage() else { return nil }
+        return ScaledScreen(image: image, backdrop: backdrop,
+                            rect: CGRect(x: pixels.minX / scaleX, y: pixels.minY / scaleY,
+                                         width: pixels.width / scaleX,
+                                         height: pixels.height / scaleY))
     }
 
     // MARK: - Cursor
