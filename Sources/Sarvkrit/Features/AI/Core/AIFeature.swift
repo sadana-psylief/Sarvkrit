@@ -47,6 +47,30 @@ final class AIFeature: Feature {
     }
 }
 
+/// What leaves the Mac and who gets it, said beside the switch. The README's Privacy section says
+/// the same at more length: change both when `AIRequests.request` changes.
+enum AIPrivacyNote {
+    static func text(for provider: AIProvider, address: String) -> String {
+        let service = provider == .custom
+            ? AIRequests.chatEndpoint(from: address)?.host ?? "the service you enter below"
+            : provider.title
+        let key = provider.needsKey ? "your key" : "your key (if you added one)"
+        var note = """
+            AI is your choice, with your own key or your own model. Nothing is sent to an AI service \
+            until you use an AI action or check your setup here.
+
+            An action sends the text you selected or the question you typed, the instruction, the \
+            model name and \(key) straight to \(service). The request also carries what macOS adds \
+            to web requests, such as the app's version and your language. Sarvkrit's makers get none \
+            of it.
+            """
+        if provider == .openRouter {
+            note += " OpenRouter passes your text on to a company that runs the model."
+        }
+        return note
+    }
+}
+
 struct AIDetailView: View {
     let feature: AIFeature
     @EnvironmentObject private var app: AppState
@@ -64,7 +88,7 @@ struct AIDetailView: View {
             Section {
                 Toggle("Enable AI", isOn: app.binding(for: feature))
             } footer: {
-                Text("Your selected text, or the question you type, is sent to \(provider.title) when you use an AI action.")
+                Text(AIPrivacyNote.text(for: provider, address: address))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

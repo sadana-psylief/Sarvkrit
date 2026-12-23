@@ -2,6 +2,38 @@ import XCTest
 @testable import Sarvkrit
 
 final class AIRequestsTests: XCTestCase {
+
+    // MARK: - What the settings say is sent
+
+    func testThePrivacyNoteNamesWhoGetsTheText() {
+        for provider in AIProvider.allCases where provider != .custom {
+            XCTAssertTrue(AIPrivacyNote.text(for: provider, address: "").contains("straight to \(provider.title)"))
+        }
+        XCTAssertTrue(AIPrivacyNote.text(for: .custom, address: "localhost:11434/v1")
+            .contains("straight to localhost."))
+        XCTAssertTrue(AIPrivacyNote.text(for: .custom, address: "")
+            .contains("straight to the service you enter below"))
+    }
+
+    /// The README and the AI settings list what a request contains. Anything new here has to be
+    /// added there first.
+    func testARequestContainsOnlyWhatThePrivacyTextLists() throws {
+        for provider in AIProvider.allCases {
+            let request = AIRequests.request(
+                provider: provider, endpoint: URL(string: "https://example.com")!, apiKey: "key",
+                model: provider.defaultModel, system: "instruction", user: "selection")
+            let body = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+            let fields = Set(body.keys)
+            XCTAssertTrue(fields.isSubset(of: ["model", "messages", "system", "max_tokens",
+                                               "reasoning", "reasoning_effort", "output_config"]),
+                          "\(provider): \(fields)")
+            let headers = Set((request.allHTTPHeaderFields ?? [:]).keys.map { $0.lowercased() })
+            XCTAssertTrue(headers.isSubset(of: ["content-type", "authorization", "x-api-key",
+                                                "anthropic-version", "x-title"]),
+                          "\(provider): \(headers)")
+        }
+    }
     private func json(_ object: Any) -> Data { try! JSONSerialization.data(withJSONObject: object) }
 
     private func body(_ request: URLRequest) throws -> [String: Any] {

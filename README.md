@@ -251,7 +251,8 @@ The selection is cleaned first, so `(ABC-123),` or `fixes #42.` work as well.
 Bring your own key: **OpenRouter**, **Anthropic**, **OpenAI**, **Google Gemini**, or any
 **OpenAI-compatible** service by its web address (Groq, Mistral, DeepSeek, or a model on your own Mac
 with Ollama or LM Studio, which needs no key at all). Keys are kept in the Keychain. Saving one turns
-the AI actions on; nothing is sent until you use one.
+the AI actions on. It is your choice whether to use them, and nothing is sent to a service until you
+use one or press **Check**: see [Privacy](#privacy) for exactly what goes out.
 
 - **Saved Prompts** — select text anywhere and press a prompt's shortcut; the AI's version replaces
   your selection. **Proofread** (**⌃⌥P**) ships; add your own, or pick from ready-made ones (Make
@@ -604,11 +605,24 @@ two separate grants.
 Clipboard history is kept on your Mac, in `~/Library/Application Support/Sarvkrit/`. It is never
 uploaded anywhere.
 
-**The AI actions are the one part of the app that talks to the network**, and only when you use
-one. They send the text you selected, or the question you typed, with your instruction, to the AI
-service you chose, using your key — no history and nothing else from your clipboard. Until you set a
-service up (a key, or the address of one that needs none) they send nothing, and the app makes no
-network requests of its own. All of that code lives in `Sources/Sarvkrit/Features/AI/`.
+**The AI actions are the one part of the app that talks to the network, and using them is your
+choice.** You bring your own key, or the address of a service that needs none, such as a model on
+your own Mac. Until you set one up, the app makes no network requests of its own. After that, it
+makes one only when you use an AI action or press **Check** in the AI settings.
+
+Each request goes straight from your Mac to the service you chose. Sarvkrit's makers get none of it.
+It contains:
+
+- the text you selected, or the question you typed (**Check** sends only a short test message);
+- the instruction: your prompt, with a few fixed lines asking for a short or plain answer;
+- the model's name, a setting asking for a quick answer on models that take one, and your key;
+- what macOS adds to web requests: Sarvkrit's name and version, a macOS version number, your
+  preferred languages, and any cookie that service set earlier. As with any connection, the service
+  also sees your internet address.
+
+It does not include your clipboard history, earlier questions or answers, or the name of the app you
+were in. What the service does with your text is up to its own terms, and OpenRouter passes it on to
+a company that runs the model. All of this code lives in `Sources/Sarvkrit/Features/AI/`.
 
 **One thing does reach the internet, and it is deliberately not part of the app.** Sarvkrit ships
 a launchd job that asks GitHub, roughly once a day, what the newest release is, and writes the
