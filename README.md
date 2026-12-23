@@ -670,6 +670,9 @@ day at most, while it is running, it sends one count to [Umami](https://umami.is
 - Apple silicon or Intel;
 - whether this is your first count this month, yes or no.
 
+It is filed with the statistics of [sarvkrit.com](https://sarvkrit.com), as an event called
+`app-active-today`. Nothing in it connects your Mac to a visit to the site.
+
 There is no name, no ID of you or your Mac, no file or app names, and nothing about what you do or
 which features you use. Sarvkrit remembers the last day it counted, on your Mac, and doesn't send it.
 

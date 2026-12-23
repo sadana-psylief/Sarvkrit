@@ -77,6 +77,19 @@ final class UsageCountTests: XCTestCase {
         XCTAssertEqual(one.allHTTPHeaderFields, other.allHTTPHeaderFields)
     }
 
+    /// The site's visitors and page views stay its own only while this is a named event, and its
+    /// own events are called download, coffee, install, star, share, source, license and
+    /// release-notes.
+    func testTheCountIsToldApartFromTheWebsite() throws {
+        let payload = try payload(UsagePing.request(
+            .init(appVersion: "1.3.0", macOS: "27.2", chip: "Intel", isFirstThisMonth: true),
+            websiteID: UsagePing.websiteID))
+        XCTAssertEqual(payload["name"] as? String, "app-active-today")
+        XCTAssertEqual(payload["hostname"] as? String, "sarvkrit-app")
+        XCTAssertEqual(payload["url"] as? String, "/app")
+        XCTAssertNotNil(UUID(uuidString: try XCTUnwrap(payload["website"] as? String)))
+    }
+
     /// Umami drops what looks like a bot and still answers 200, so nobody would notice.
     func testTheUserAgentLooksLikeABrowser() {
         XCTAssertTrue(UsagePing.userAgent.hasPrefix("Mozilla/5.0 ("))

@@ -11,10 +11,17 @@ enum UsagePing {
 
     // MARK: - Settings for whoever runs this build
 
-    /// **The Umami website ID for the app.** Empty means the whole feature is absent: no request,
-    /// no notice, no switch. Not a secret. Use a separate Umami website from sarvkrit.com, or the
-    /// app's counts mix with the site's visitors.
-    static let websiteID = ""
+    /// **The Umami website ID, shared with sarvkrit.com.** Empty means the whole feature is absent:
+    /// no request, no notice, no switch. Not a secret: it is in the site's page source. The site
+    /// keeps its own copy, `UMAMI_WEBSITE_ID` in its `wrangler.toml`; change both together.
+    static let websiteID = "788c98cf-d138-439f-a0f8-7c2a12881a01"
+
+    /// What tells the app's counts from the site's. The name is what Umami lists under Events, and
+    /// having one at all is what keeps this out of the site's visitors and page views: Umami takes
+    /// an event without a name for a page view.
+    static let eventName = "app-active-today"
+    static let hostname = "sarvkrit-app"
+    static let path = "/app"
 
     /// Whether someone who has not chosen is counted. `false` makes this opt-in; the notice and
     /// the switch follow.
@@ -53,9 +60,9 @@ enum UsagePing {
             "type": "event",
             "payload": [
                 "website": websiteID,
-                "hostname": "sarvkrit-app",
-                "url": "/",
-                "name": "active-today",
+                "hostname": hostname,
+                "url": path,
+                "name": eventName,
                 "ip": standInAddress,
                 "data": [
                     "version": facts.appVersion,
