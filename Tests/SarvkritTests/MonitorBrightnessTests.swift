@@ -1,3 +1,4 @@
+import Combine
 import CoreGraphics
 import XCTest
 @testable import Sarvkrit
@@ -470,7 +471,8 @@ final class MonitorBrightnessTests: XCTestCase {
 
     /// Plugs the monitor in, on a feature that was running without it.
     @MainActor
-    private func plugIn(_ ports: @escaping () -> [FakePort], duration: TimeInterval = 5)
+    private func plugIn(_ ports: @escaping () -> [FakePort], duration: TimeInterval = 5,
+                        interval: TimeInterval = 0.02)
         -> DisplaysFeature {
         let link = MonitorLink(findPorts: ports, pause: { _ in })
         let control = BrightnessControl(
@@ -478,7 +480,7 @@ final class MonitorBrightnessTests: XCTestCase {
             readBacklight: { _ in 1 }, identify: { [dell] _ in dell }, isInHDRMode: { _ in true })
         var connected: [ConnectedDisplay] = []
         let feature = DisplaysFeature(control: control, connectedDisplays: { connected },
-                                      settling: .init(duration: duration, interval: 0.02))
+                                      settling: .init(duration: duration, interval: interval))
         feature.activate()
         connected = [external]
         feature.screensChanged()
@@ -519,14 +521,45 @@ final class MonitorBrightnessTests: XCTestCase {
     }
 
     @MainActor
-    func testAFirstAnswerThatWasWrongIsPutRight() {
+    func testAFirstAnswerThatIsWrongIsNeverShown() {
         let port = FakePort(dell)
         port.replies = [Self.reply(current: 100, maximum: 100)]
+            + Array(repeating: Self.reply(current: 41, maximum: 100), count: 500)
         let feature = plugIn({ [port] })
         defer { feature.deactivate() }
-        waitUntil { feature.levels[self.external.id] == 1 }
-        port.replies = nil
-        waitUntil { feature.levels[self.external.id] == 0.5 }
+        var shown: Set<Float> = []
+        let watching = feature.$levels.sink { [external] in
+            if let level = $0[external.id] { shown.insert(level) }
+        }
+        defer { watching.cancel() }
+        waitUntil { feature.levels[self.external.id] != nil }
+        XCTAssertEqual(shown, [0.41])
+    }
+
+    @MainActor
+    func testReopeningThePanelDoesNotConfirmAWrongAnswer() {
+        let port = FakePort(dell)
+        port.replies = Array(repeating: Self.reply(current: 100, maximum: 100), count: 500)
+        let feature = plugIn({ [port] }, interval: 60)
+        defer { feature.deactivate() }
+        for asked in 1...3 {
+            waitUntil { port.questions >= asked }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            XCTAssertNil(feature.levels[external.id])
+            XCTAssertEqual(feature.explanation(for: external), "Asking the monitor…")
+            feature.refresh()
+        }
+    }
+
+    /// Two answers that never agree still have to end in a slider.
+    @MainActor
+    func testAMonitorThatNeverAgreesWithItselfGetsASliderInTheEnd() {
+        let port = FakePort(dell)
+        port.replies = (0..<500).map { Self.reply(current: $0 % 2 == 0 ? 30 : 40, maximum: 100) }
+        let feature = plugIn({ [port] }, duration: 0.3)
+        defer { feature.deactivate() }
+        waitUntil { feature.levels[self.external.id] != nil }
+        XCTAssertEqual(feature.channel(for: external), .ddc)
     }
 
     @MainActor

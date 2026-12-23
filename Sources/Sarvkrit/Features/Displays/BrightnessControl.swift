@@ -113,6 +113,11 @@ final class BrightnessControl {
     /// Monitors that have only just been plugged in. Until they have had time to wake up, no answer
     /// means "not yet", not "never".
     private var settling: Set<CGDirectDisplayID> = []
+    /// What a settling monitor last said and when it first said it, until it is `trusted`.
+    private var unconfirmed: [CGDirectDisplayID: (answer: DDCBrightness, since: TimeInterval)] = [:]
+    /// Settling monitors that have said the same thing twice, far enough apart.
+    private var trusted: Set<CGDirectDisplayID> = []
+    private var timeBetweenAnswers: TimeInterval = 0
     /// Which question the next answer should belong to. Anything older is about displays that may
     /// have been unplugged since.
     private var question = 0
@@ -154,7 +159,7 @@ final class BrightnessControl {
         claimed.removeAll()
         answers.removeAll()
         asked.removeAll()
-        settling.removeAll()
+        finishSettling()
         question += 1
     }
 
@@ -165,10 +170,36 @@ final class BrightnessControl {
     /// macOS announces a monitor before the monitor is ready to talk, and sometimes before there is
     /// a connection to talk over. Falling back to dimming in that gap would show a slider at 100%,
     /// whatever the monitor is at, and moving it would darken the picture instead.
-    func beginSettling(_ ids: Set<CGDirectDisplayID>) { settling = ids }
+    ///
+    /// Nor is the first answer believed. An LG HDR WQHD plugged back in at 41% says 100% at first,
+    /// so a level counts once it has been given twice, this far apart. The time matters: opening
+    /// the panel asks again at once, and would only collect the same wrong answer.
+    func beginSettling(_ ids: Set<CGDirectDisplayID>, timeBetweenAnswers: TimeInterval) {
+        finishSettling()
+        settling = ids
+        self.timeBetweenAnswers = timeBetweenAnswers
+    }
 
     /// Whatever they say from here on is taken at its word.
-    func finishSettling() { settling.removeAll() }
+    func finishSettling() {
+        settling.removeAll()
+        unconfirmed.removeAll()
+        trusted.removeAll()
+    }
+
+    private func weigh(_ answer: MonitorAnswer, from id: CGDirectDisplayID) {
+        guard settling.contains(id), !trusted.contains(id) else { return }
+        guard case .brightness(let brightness) = answer else {
+            unconfirmed[id] = nil
+            return
+        }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard let earlier = unconfirmed[id], earlier.answer == brightness else {
+            unconfirmed[id] = (brightness, now)
+            return
+        }
+        if now - earlier.since >= timeBetweenAnswers { trusted.insert(id) }
+    }
 
     var settlingDisplays: Set<CGDirectDisplayID> { settling }
 
@@ -207,13 +238,14 @@ final class BrightnessControl {
         answers[display.id]
     }
 
-    /// A question is out and there is nothing to show yet.
+    /// A question is out and there is nothing to show yet, or nothing to believe yet.
     func isWaiting(for display: ConnectedDisplay) -> Bool {
         guard asked.contains(display.id) else { return false }
         switch answers[display.id] {
         case nil: return true
         case .silent?, .unreachable?: return settling.contains(display.id)
-        case .brightness?, .unsupported?, .twins?, .stuck?: return false
+        case .brightness?: return settling.contains(display.id) && !trusted.contains(display.id)
+        case .unsupported?, .twins?, .stuck?: return false
         }
     }
 
@@ -223,6 +255,7 @@ final class BrightnessControl {
     }
 
     private func record(_ answer: MonitorAnswer, for id: CGDirectDisplayID) {
+        weigh(answer, from: id)
         if case .brightness(var fresh) = answer {
             if movedSinceAsking.contains(id), let ours = monitorBrightness(id) {
                 fresh.current = min(ours.current, fresh.maximum)

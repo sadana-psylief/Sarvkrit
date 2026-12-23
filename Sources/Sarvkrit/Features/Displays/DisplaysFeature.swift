@@ -180,7 +180,8 @@ final class DisplaysFeature: Feature, ObservableObject {
     private func settle(_ ids: Set<CGDirectDisplayID>) {
         settlingRound += 1
         guard !ids.isEmpty else { return }
-        control.beginSettling(ids)
+        // A little under the interval, so that an answer to the very next question can count.
+        control.beginSettling(ids, timeBetweenAnswers: settling.interval * 0.75)
         let round = settlingRound
         DispatchQueue.main.asyncAfter(deadline: .now() + settling.duration) { [weak self] in
             MainActor.assumeIsolated {
