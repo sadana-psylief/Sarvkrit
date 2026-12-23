@@ -153,10 +153,10 @@ but never switches the mode on by itself: a shortcut that quietly means somethin
 depending on which monitor a window is on would be worse than one that is occasionally suboptimal.
 
 **Snap areas** are off until you ask for them, since they change what an ordinary window drag does.
-Turn them on and dragging a window to an edge or corner shows a preview of where it will land.
-Only the edges and corners react — dragging across the middle of the screen does nothing. Each of
-the nine zones can be reassigned, and a window dragged away from its edge can be given back the
-size it had before.
+Turn them on and dragging a window to an edge or corner shows a preview of where it will land. A
+small area at the very center of the screen is a zone too, and centers the window; everywhere else
+does nothing, so ordinary window moves are unaffected. Each of the nine zones can be reassigned, and
+a window dragged away from its edge can be given back the size it had before.
 
 #### Quit on Close
 
@@ -179,6 +179,9 @@ with `all` or `any` of your conditions.
 
 **Then:** move, copy, rename, sort into a subfolder, add a tag, set a colour label, move to Trash, or
 notify.
+
+**Notify** shows a system notification. macOS asks for permission the first time a rule has something
+to say; if you say no, the rule's other actions still run.
 
 **Rename patterns** support these tokens:
 

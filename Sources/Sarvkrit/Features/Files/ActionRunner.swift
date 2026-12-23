@@ -1,6 +1,5 @@
 import AppKit
 import Foundation
-import os
 
 /// Performs a rule's actions on a file.
 ///
@@ -28,11 +27,16 @@ struct ActionRunner {
         case operationFailed(String)
     }
 
-    private let log = Logger(subsystem: AppIdentity.logSubsystem, category: "FileRules")
     private let fileManager: FileManager
+    /// Where a Notify action's message goes. Injected so tests can see it without posting anything.
+    private let notify: (String) -> Void
 
-    init(fileManager: FileManager = .default) {
+    init(
+        fileManager: FileManager = .default,
+        notify: @escaping (String) -> Void = { RuleNotifier.shared.post($0) }
+    ) {
         self.fileManager = fileManager
+        self.notify = notify
     }
 
     /// Runs actions in order, threading the file's changing location through them. Stops after an
@@ -146,7 +150,7 @@ struct ActionRunner {
 
         case .notify(let message):
             let text = RenamePattern.expand(message, context: context)
-            if mode == .perform { log.info("rule notification: \(text, privacy: .public)") }
+            if mode == .perform { notify(text) }
             return .success(Outcome(summary: "Notify: \(text)"))
         }
     }

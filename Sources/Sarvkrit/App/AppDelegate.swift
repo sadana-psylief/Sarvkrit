@@ -928,18 +928,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ///
     /// Lives here rather than on `PinToScreenFeature` because it has two callers now — that
     /// feature's ⌃⇧P, and `sarvkrit://pin`, which has to work whether or not the feature is on.
+    ///
+    /// `pasteboard` is a parameter so a test can use one of its own instead of the user's clipboard.
     @MainActor
-    static func pinClipboardOrUnlock() {
+    static func pinClipboardOrUnlock(pasteboard: NSPasteboard = .general) {
         let controller = PinnedShotController.shared
-        if controller.count > 0 {
+        // One or the other, never both: someone unlocking a pin didn't ask for a second one.
+        guard !controller.hasLockedPins else {
             controller.unlockAll()
+            return
         }
-        guard let image = NSPasteboard.general.readObjects(
+        guard let image = pasteboard.readObjects(
             forClasses: [NSImage.self], options: nil)?.first as? NSImage else {
-            if controller.count == 0 {
-                ToastPresenter.shared.show("No image on the clipboard to pin",
-                                           symbolName: "pin.slash")
-            }
+            ToastPresenter.shared.show("No image on the clipboard to pin", symbolName: "pin.slash")
             return
         }
         controller.pin(image: image, sourceRect: nil)
