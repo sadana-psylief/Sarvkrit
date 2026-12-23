@@ -72,19 +72,3 @@ enum QuickLinkIntentError: Error, CustomLocalizedStringResourceConvertible {
         }
     }
 }
-
-/// One Spotlight action per link: "Open Linear", "Open GitHub".
-struct QuickLinksShortcuts: AppShortcutsProvider {
-    static var appShortcuts: [AppShortcut] {
-        AppShortcut(
-            intent: OpenQuickLinkIntent(),
-            phrases: ["Open \(\.$link) in \(.applicationName)"],
-            shortTitle: "Open Quick Link",
-            systemImageName: "link")
-    }
-
-    /// Tells the system the list of links changed, so Spotlight shows the new names.
-    static func refresh() {
-        updateAppShortcutParameters()
-    }
-}

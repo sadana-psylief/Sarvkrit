@@ -128,6 +128,23 @@ final class KeepAwakeFeature: Feature, ObservableObject {
         reconcile()
     }
 
+    /// Starts a fresh countdown, whether or not one was already running.
+    ///
+    /// For Shortcuts, where "keep awake for an hour" run twice has to mean an hour from the second
+    /// time. Setting `duration` alone does nothing when the value hasn't changed, and a countdown
+    /// that ran out leaves the switch on with nothing behind it, so switching on alone does nothing
+    /// either. Call it with the feature switched on.
+    func restart(for duration: KeepAwakeDuration) {
+        self.duration = duration
+        if isRunning { restartTimer() } else { activate() }
+    }
+
+    /// Whether switching this on or off would put up a password prompt.
+    ///
+    /// Shortcuts asks first: an automation can run with nobody at the Mac, and the prompt holds up
+    /// the main thread until somebody answers it.
+    var switchingAsksForPassword: Bool { lidClosed || weSetFlag }
+
     /// The user switched Keep Awake off. Distinct from `deactivate()` on purpose — see the comment
     /// there for what that distinction is protecting.
     func userDidDisable() {

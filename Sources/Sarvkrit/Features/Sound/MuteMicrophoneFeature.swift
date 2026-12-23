@@ -113,6 +113,31 @@ final class MuteMicrophoneFeature: Feature, ObservableObject {
         }
     }
 
+    /// Mutes, unmutes, or (with nil) switches, then reports what the device says afterwards.
+    ///
+    /// For Shortcuts, which has to be able to say "that didn't work". The device can take a moment
+    /// to report a change, and Privacy Guard may put a mute back, so it is asked rather than assumed.
+    func setMutedAndRead(_ muted: Bool?) async -> (wanted: Bool, reading: MicrophoneMuter.Reading) {
+        await withCheckedContinuation { continuation in
+            Self.workQueue.async { [weak self] in
+                let before = MicrophoneMuter.read()
+                let wanted = muted ?? !before.isMuted
+                guard let self, before.hasDevice, !before.isUnsupported, before.isMuted != wanted else {
+                    return continuation.resume(returning: (wanted, before))
+                }
+                let remembered = MicrophoneMuter.setMuted(wanted, restoreVolume: self.restoreVolume)
+                if let remembered { DispatchQueue.main.async { self.restoreVolume = remembered } }
+                var after = MicrophoneMuter.read()
+                for _ in 0..<10 where after.isMuted != wanted {
+                    Thread.sleep(forTimeInterval: 0.05)
+                    after = MicrophoneMuter.read()
+                }
+                self.readState()
+                continuation.resume(returning: (wanted, after))
+            }
+        }
+    }
+
     /// Re-reads the device's actual state rather than tracking what we asked for — muting can also
     /// happen in System Settings, on the hardware, or from the privacy lock.
     private func readState() {

@@ -15,7 +15,7 @@ final class QuickLinksStore: ObservableObject {
             guard links != oldValue else { return }
             save()
             // So Spotlight's list of actions shows the new names.
-            QuickLinksShortcuts.refresh()
+            SarvkritShortcuts.refresh()
         }
     }
 
@@ -91,7 +91,7 @@ final class QuickLinksFeature: Feature {
 
     func activate() {
         isActive = true
-        QuickLinksShortcuts.refresh()
+        SarvkritShortcuts.refresh()
         applyHotkey()
     }
 
