@@ -192,7 +192,6 @@ struct SettingsBackup {
         // Whether this Mac may be counted is asked on each Mac. An imported file must not answer for
         // its owner, nor clear a no.
         "usageCount.enabled", "usageCount.noticeAnswered", "usageCount.noticeShownAt",
-        "usageCount.lastDay",
         // What Sarvkrit has changed on this Mac and still has to put back.
         "keepAwake.weSetSleepDisabled", "fanControl.weForcedIt", "displays.gammaDimmed",
         "sound.micRestoreVolume", "privacy.restoreVolume",

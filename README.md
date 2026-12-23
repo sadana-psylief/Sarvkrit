@@ -658,33 +658,33 @@ two separate grants.
 Clipboard history and the water log are kept on your Mac, in
 `~/Library/Application Support/Sarvkrit/`. They are never uploaded anywhere.
 
-**Two parts of the app talk to the network: the AI actions, and one anonymous count a day.** You can
-switch the count off, and the AI actions do nothing until you set them up.
+**Two things reach the network: the AI actions, and an update check once a day**, which can carry an
+anonymous count. The AI actions do nothing until you set them up, and you can switch off the count,
+or the whole check.
 
 ### The daily count
 
-Sarvkrit has no accounts, so its maker can't tell whether ten people use it or ten thousand. Once a
-day at most, while it is running, it sends one count to [Umami](https://umami.is). It contains:
+Sarvkrit has no accounts, so its maker can't tell whether ten people use it or ten thousand. So the
+[update check](#the-update-check) also counts your Mac, at most once a day, if you've had Sarvkrit
+open in the last day. It is the same request, with this added:
 
 - Sarvkrit's version, and your macOS version, such as 27.2;
 - Apple silicon or Intel;
 - whether this is your first count this month, yes or no.
 
-It is filed with the statistics of [sarvkrit.com](https://sarvkrit.com), as an event called
-`app-active-today`. Nothing in it connects your Mac to a visit to the site.
-
 There is no name, no ID of you or your Mac, no file or app names, and nothing about what you do or
-which features you use. Sarvkrit remembers the last day it counted, on your Mac, and doesn't send it.
+which features you use. The last day you were counted is remembered on your Mac, and isn't sent.
 
-**Your internet address is the honest exception.** Any server you connect to sees it, and Umami's
-does too. Umami normally uses it to tell visitors apart and to look up a country and city, so
-Sarvkrit gives it a made-up address, the same for everyone, to use instead. What Umami's own servers
-log on the way in is up to [its privacy policy](https://umami.is/privacy).
+The request goes to [sarvkrit.com](https://sarvkrit.com). The site passes those four things to
+[Umami](https://umami.is), which adds them up next to the site's own statistics, as an event called
+`app-active-today`. **Your internet address stops at sarvkrit.com.** Any server you connect to sees
+it, and so does Cloudflare, which runs the site. It isn't passed on to Umami.
 
 Sarvkrit tells you about this in its menu before the first count. It starts counting when you press
 **OK**, or a day after the notice first appeared if you don't answer. Switch it off there, or at any
-time in **Settings → General → Count This Mac Anonymously**. The code is in
-`Sources/Sarvkrit/Core/UsageCount/`.
+time in **Settings → General → Count This Mac Anonymously**. Updates are still checked for with the
+count off. With automatic checks off, you are counted only if you press **Check Now**. The code is in
+`Sources/Sarvkrit/Core/UsageCount/` and the update check's script.
 
 ### The AI actions
 
@@ -708,18 +708,17 @@ a company that runs the model. All of this code lives in `Sources/Sarvkrit/Featu
 
 ### The update check
 
-**One more thing reaches the internet, and it is deliberately not part of the app.** Sarvkrit ships
-a launchd job that asks GitHub, roughly once a day, what the newest release is, and writes the
-answer to a file the app then reads. That is the whole of it: an unauthenticated `GET` with no
-token, no query string and no identifier of any kind. Nothing about you or your Mac is sent, and
-nothing is sent back.
+**This one is deliberately not part of the app.** Sarvkrit ships a launchd job that asks
+sarvkrit.com, roughly once a day, what the newest release is, and writes the answer to a file the app
+then reads. Unless it carries the count above, the request says nothing about you or your Mac: no
+token, no query string and no identifier of any kind. If sarvkrit.com can't answer, the job asks
+GitHub instead, and never sends GitHub the count.
 
 It is a separate job rather than code inside the app for a reason you can act on: you can read it
-(`Sarvkrit.app/Contents/Resources/check-for-update.sh` — eighty lines of shell), you can see
+(`Sarvkrit.app/Contents/Resources/check-for-update.sh`, a short shell script), you can see
 it listed under **System Settings → General → Login Items → Allow in the Background**, and you can
 switch it off there or in **Settings → General** without giving up anything else the app does.
-With it and the daily count off, and no AI service set up, Sarvkrit makes no network requests
-whatsoever.
+With it off, and no AI service set up, Sarvkrit makes no network requests whatsoever.
 
 Sarvkrit never installs an update itself. When a newer version exists it says so and shows you the
 command to run.

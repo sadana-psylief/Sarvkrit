@@ -40,9 +40,9 @@ struct OnboardingView: View {
                 // on the next launch. Saying so here means that notification is something the
                 // user was told about, rather than something that appears out of nowhere.
                 Text("""
-                    Separately: Sarvkrit asks GitHub once a day whether there's a newer version. \
-                    That check runs as a background item you can switch off in Settings, and it \
-                    sends nothing about you or your Mac.
+                    Separately: Sarvkrit asks sarvkrit.com once a day whether there's a newer \
+                    version. That check runs as a background item you can switch off in Settings. \
+                    It can also count this Mac anonymously, and the menu tells you before it does.
                     """)
                     .font(.caption)
                     .foregroundStyle(.secondary)

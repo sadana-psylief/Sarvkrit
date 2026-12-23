@@ -1,16 +1,16 @@
 import Foundation
 import os
 
-/// Counts this Mac once a day, if its owner is fine with that. See `UsagePing` for what is sent.
+/// Lets the update check count this Mac, if its owner is fine with that. See `UsagePing`.
 ///
-/// What it keeps, all in preferences and none of it sent: the choice, whether the notice was seen,
-/// and the last day it counted.
+/// The permission is a file: while it is there and fresh, `check-for-update.sh` sends its contents
+/// along. Refreshing it every hour is how the script knows Sarvkrit has been open lately. launchd
+/// runs the script either way, and a Mac where the app is never opened isn't one that uses it.
 @MainActor
 final class UsageCount: ObservableObject {
     static let shared = UsageCount(
         // Test runs and build folders aren't users.
-        isAvailable: !UsagePing.websiteID.isEmpty && !AppIdentity.isRunningTests
-            && UpdateCheckAgent.isInstalledLocation())
+        isAvailable: !AppIdentity.isRunningTests && UpdateCheckAgent.isInstalledLocation())
 
     /// False hides the switch and the notice as well: a switch for something that can't happen
     /// would only raise the question.
@@ -18,27 +18,28 @@ final class UsageCount: ObservableObject {
 
     private let onByDefault: Bool
     private let defaults: UserDefaults
+    private let directory: URL
     private let now: () -> Date
-    private let send: (URLRequest) async -> Bool
-    private var isSending = false
     private var timer: Timer?
     private let log = Logger(subsystem: AppIdentity.logSubsystem, category: "UsageCount")
 
     static let enabledKey = "usageCount.enabled"
     static let answeredKey = "usageCount.noticeAnswered"
     static let shownKey = "usageCount.noticeShownAt"
-    static let lastDayKey = "usageCount.lastDay"
+
+    /// Must agree with `check-for-update.sh`; a test pins the two together.
+    static let fileName = "usage-count"
 
     init(isAvailable: Bool,
          onByDefault: Bool = UsagePing.onByDefault,
          defaults: UserDefaults = .standard,
-         now: @escaping () -> Date = Date.init,
-         send: @escaping (URLRequest) async -> Bool = UsageCount.post) {
+         directory: URL = UpdateFeedStore.defaultDirectory,
+         now: @escaping () -> Date = Date.init) {
         self.isAvailable = isAvailable
         self.onByDefault = onByDefault
         self.defaults = defaults
+        self.directory = directory
         self.now = now
-        self.send = send
     }
 
     /// Using the switch answers the notice too.
@@ -49,6 +50,7 @@ final class UsageCount: ObservableObject {
             objectWillChange.send()
             defaults.set(newValue, forKey: Self.enabledKey)
             defaults.set(true, forKey: Self.answeredKey)
+            refresh()
         }
     }
 
@@ -60,48 +62,39 @@ final class UsageCount: ObservableObject {
         defaults.set(now(), forKey: Self.shownKey)
     }
 
-    /// Hourly rather than daily, so a Mac that was asleep or offline is still counted that day.
     func start() {
         guard isAvailable, timer == nil else { return }
         let timer = Timer(timeInterval: 60 * 60, repeats: true) { [weak self] _ in
-            Task { @MainActor in await self?.countIfDue() }
+            MainActor.assumeIsolated { self?.refresh() }
         }
         timer.tolerance = 60 * 10
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
-        Task { await countIfDue() }
+        refresh()
     }
 
-    func countIfDue() async {
-        let moment = now()
-        let lastDay = defaults.string(forKey: Self.lastDayKey)
-        guard isAvailable, !isSending,
-              UsagePing.isDue(isOn: isOn,
-                              noticeAnswered: defaults.bool(forKey: Self.answeredKey),
-                              noticeShownAt: defaults.object(forKey: Self.shownKey) as? Date,
-                              lastDay: lastDay, now: moment)
-        else { return }
-
-        isSending = true
-        defer { isSending = false }
-        let facts = UsagePing.Facts(
-            appVersion: Bundle.main.shortVersionString,
-            macOS: UsagePing.macOSVersion(ProcessInfo.processInfo.operatingSystemVersion),
-            chip: UsagePing.chip,
-            isFirstThisMonth: UsagePing.isFirstThisMonth(lastDay: lastDay, now: moment))
-        if await send(UsagePing.request(facts, websiteID: UsagePing.websiteID)) {
-            defaults.set(UsagePing.day(of: moment), forKey: Self.lastDayKey)
-        } else {
-            log.info("not counted; trying again within the hour")
+    /// Writes the file, or removes it the moment counting isn't allowed.
+    func refresh() {
+        guard isAvailable else { return }
+        let file = directory.appendingPathComponent(Self.fileName)
+        let allowed = UsagePing.isAllowed(
+            isOn: isOn,
+            noticeAnswered: defaults.bool(forKey: Self.answeredKey),
+            noticeShownAt: defaults.object(forKey: Self.shownKey) as? Date,
+            now: now())
+        do {
+            if allowed {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let fields = UsagePing.fields(
+                    appVersion: Bundle.main.shortVersionString,
+                    macOS: UsagePing.macOSVersion(ProcessInfo.processInfo.operatingSystemVersion),
+                    chip: UsagePing.chip)
+                try Data(fields.utf8).write(to: file, options: .atomic)
+            } else if FileManager.default.fileExists(atPath: file.path) {
+                try FileManager.default.removeItem(at: file)
+            }
+        } catch {
+            log.error("could not update the count file: \(error.localizedDescription, privacy: .public)")
         }
-    }
-
-    /// Ephemeral: no cookies, no cache, nothing kept between one day and the next.
-    nonisolated static func post(_ request: URLRequest) async -> Bool {
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.finishTasksAndInvalidate() }
-        guard let (_, response) = try? await session.data(for: request),
-              let status = (response as? HTTPURLResponse)?.statusCode else { return false }
-        return (200..<300).contains(status)
     }
 }

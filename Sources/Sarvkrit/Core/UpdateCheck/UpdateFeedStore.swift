@@ -41,7 +41,7 @@ final class UpdateFeedStore {
             let release = try JSONDecoder().decode(LatestRelease.self, from: data)
             return Snapshot(release: release, checkedAt: modificationDate(of: feedURL) ?? .distantPast)
         } catch {
-            // Keep the file rather than deleting it: it is evidence about what GitHub actually
+            // Keep the file rather than deleting it: it is evidence about what the server actually
             // returned, and the next run of the job replaces it anyway.
             log.error("latest-release.json could not be decoded: \(error.localizedDescription, privacy: .public)")
             return nil
@@ -50,7 +50,7 @@ final class UpdateFeedStore {
 
     /// When the job last tried and failed. Zero-byte marker, so only its mtime carries meaning.
     ///
-    /// This is what separates "tried and couldn't reach GitHub" from "never ran at all" — and the
+    /// This is what separates "tried and got no answer" from "never ran at all" — and the
     /// second means something is broken (the job isn't registered, or the script lost its
     /// executable bit), which is worth saying differently to the user.
     var lastFailureAt: Date? { modificationDate(of: markerURL) }

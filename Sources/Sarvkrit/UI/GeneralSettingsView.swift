@@ -78,19 +78,19 @@ extension GeneralSettingsView {
     /// switched off in a place that isn't Sarvkrit's own settings.
     var updateFooter: String {
         if UpdateCheckAgent.needsApproval {
-            return "Turned off in System Settings. Sarvkrit asks GitHub once a day whether there's a newer version, and sends nothing about you or your Mac."
+            return "Turned off in System Settings. Sarvkrit asks sarvkrit.com once a day whether there's a newer version."
         }
         if !app.automaticUpdateChecks {
-            return "Sarvkrit is not checking for updates. When this is on it asks GitHub once a day whether there's a newer version, and sends nothing about you or your Mac."
+            return "Sarvkrit is not checking for updates. When this is on it asks sarvkrit.com once a day whether there's a newer version."
         }
-        return "Asks GitHub once a day whether there's a newer version, and sends nothing about you or your Mac. It runs as a background item you can also switch off in System Settings → General → Login Items. \(lastCheckedDescription)"
+        return "Asks sarvkrit.com once a day whether there's a newer version. It runs as a background item you can also switch off in System Settings → General → Login Items. \(lastCheckedDescription)"
     }
 
     private var lastCheckedDescription: String {
         guard let lastChecked = app.updates.lastChecked else {
             return app.updates.lastFailure == nil
                 ? "It hasn't run yet."
-                : "The last attempt couldn't reach GitHub."
+                : "The last attempt couldn't get an answer."
         }
         let formatted = lastChecked.formatted(date: .abbreviated, time: .shortened)
         return app.updates.isStale

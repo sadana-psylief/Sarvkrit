@@ -8,13 +8,13 @@ enum UsageCountText {
         """
 
     static let settingsFooter = """
-        Once a day, Sarvkrit tells its maker that it's in use somewhere. It sends \(contents) \
-        Umami, the service that adds these up, sees your internet address when the count \
-        arrives, as any website does. Sarvkrit gives it a stand-in address to use instead.
+        Once a day, Sarvkrit's update check also tells its maker that it's in use somewhere. It \
+        sends \(contents) sarvkrit.com sees your internet address, as any website does, and \
+        doesn't pass it on with the count. It is only ever sent with an update check.
         """
 }
 
-/// Shown in the menu until it is answered. Counting waits for it: see `UsagePing.isDue`.
+/// Shown in the menu until it is answered. Counting waits for it: see `UsagePing.isAllowed`.
 ///
 /// Only this starts the wait. Settings doesn't, because its switch can be scrolled out of sight. So
 /// someone who has hidden the menu bar icon isn't counted unless they use that switch.
@@ -25,7 +25,7 @@ struct UsageCountNotice: View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             Text(usage.isOn ? "Sarvkrit counts how many Macs use it" : "Help count how many Macs use Sarvkrit?")
                 .font(.subheadline.weight(.semibold))
-            Text("Once a day it sends \(UsageCountText.contents) Settings has the details and a switch.")
+            Text("Once a day, its update check sends \(UsageCountText.contents) Settings has the details and a switch.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

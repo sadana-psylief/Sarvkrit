@@ -127,4 +127,106 @@ final class UpdateScriptTests: XCTestCase {
             .filter { $0.hasPrefix(".latest-release") }
         XCTAssertEqual(leftovers, [])
     }
+
+    // MARK: - The anonymous count
+
+    /// Runs the script with a stand-in for curl that writes down what it was asked to send. Each
+    /// line is one request: its body (or "-") and its address.
+    private func requests(siteAnswers: Bool = true, force: Bool = true) throws -> [String] {
+        let bin = directory.appendingPathComponent("bin")
+        let journal = directory.appendingPathComponent("requests")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: journal)
+        let curl = bin.appendingPathComponent("curl")
+        try """
+            #!/bin/sh
+            body=-
+            while [ $# -gt 0 ]; do
+              case "$1" in
+                --data-raw) body="$2"; shift ;;
+                -o) out="$2"; shift ;;
+                http*) url="$1" ;;
+              esac
+              shift
+            done
+            echo "$body $url" >> '\(journal.path)'
+            [ "$url" = "https://site.test/" ] && [ "\(siteAnswers)" = false ] && exit 22
+            cp '\(fixture.path)' "$out"
+            """.write(to: curl, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: curl.path)
+
+        let process = Process()
+        process.executableURL = script
+        process.arguments = force ? ["--force"] : []
+        process.environment = [
+            "PATH": "\(bin.path):/usr/bin:/bin:/usr/sbin:/sbin",
+            "HOME": directory.path,
+            "SARVKRIT_UPDATE_DIR": directory.path,
+            "SARVKRIT_UPDATE_URL": "https://site.test/",
+            "SARVKRIT_UPDATE_FALLBACK_URL": "https://github.test/",
+        ]
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+        let text = (try? String(contentsOf: journal, encoding: .utf8)) ?? ""
+        return text.split(separator: "\n").map(String.init)
+    }
+
+    private var countFile: URL { directory.appendingPathComponent(UsageCount.fileName) }
+    private var dayFile: URL { directory.appendingPathComponent("usage-count-day") }
+    private let fields = "version=1.4.0&macos=27.2&chip=intel"
+    private var today: String {
+        Date().formatted(Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day())
+    }
+
+    func testWithoutPermissionTheCheckSaysNothing() throws {
+        XCTAssertEqual(try requests(), ["- https://site.test/"])
+        XCTAssertFalse(exists(dayFile))
+    }
+
+    func testTheCountGoesAlongInTheSameRequest() throws {
+        try fields.write(to: countFile, atomically: true, encoding: .utf8)
+        XCTAssertEqual(try requests(), ["\(fields)&first_this_month=yes https://site.test/"])
+        XCTAssertEqual(try UpdateFeedStore(directory: directory).read()?.release.tagName, "v1.0")
+    }
+
+    func testOnceADayEvenWithCheckNow() throws {
+        try fields.write(to: countFile, atomically: true, encoding: .utf8)
+        _ = try requests()
+        XCTAssertEqual(try requests(), ["- https://site.test/"])
+    }
+
+    func testOnlyTheFirstCountOfAMonthSaysSo() throws {
+        try fields.write(to: countFile, atomically: true, encoding: .utf8)
+        try "2020-01-01".write(to: dayFile, atomically: true, encoding: .utf8)
+        XCTAssertEqual(try requests(), ["\(fields)&first_this_month=yes https://site.test/"])
+        // Another day this month. "00" is never today.
+        try "\(today.prefix(7))-00".write(to: dayFile, atomically: true, encoding: .utf8)
+        XCTAssertEqual(try requests(), ["\(fields)&first_this_month=no https://site.test/"])
+    }
+
+    /// launchd runs the script whether or not anyone opens the app.
+    func testAMacWhereSarvkritIsNotOpenedIsNotCounted() throws {
+        try fields.write(to: countFile, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-60 * 60 * 25)],
+            ofItemAtPath: countFile.path)
+        XCTAssertEqual(try requests(), ["- https://site.test/"])
+    }
+
+    func testGitHubIsAskedOnlyWhenTheSiteFailsAndIsToldNothing() throws {
+        try fields.write(to: countFile, atomically: true, encoding: .utf8)
+        XCTAssertEqual(try requests(siteAnswers: false), [
+            "\(fields)&first_this_month=yes https://site.test/",
+            "- https://github.test/",
+        ])
+        XCTAssertFalse(exists(dayFile), "not counted, so it is tried again")
+        XCTAssertTrue(exists(feed), "the update check still worked")
+    }
+
+    func testTheThrottleHoldsForTheCountToo() throws {
+        _ = try requests()
+        try fields.write(to: countFile, atomically: true, encoding: .utf8)
+        XCTAssertEqual(try requests(force: false), [])
+    }
 }
