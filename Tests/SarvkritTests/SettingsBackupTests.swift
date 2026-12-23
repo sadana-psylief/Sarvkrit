@@ -52,6 +52,18 @@ final class SettingsBackupTests: XCTestCase {
         trash.deleteAfterDays = 7
         trash.sizeCapMB = 512
 
+        let shortcut = WindowShortcut(keyCode: 46, modifiers: [.maskCommand, .maskControl])
+        let links = QuickLinksStore(defaults: defaults)
+        links.links = [QuickLink(name: "Linear",
+                                 pattern: "https://linear.app/acme/issue/{project}-{id}")]
+        links.selectionShortcut = shortcut
+        let openPath = OpenPathStore(defaults: defaults)
+        openPath.roots = ["~/code"]
+        openPath.shortcut = shortcut
+        AIPromptStore(defaults: defaults).prompts = [
+            AIPrompt(name: "Formal", instruction: "Make it formal.", shortcut: shortcut),
+        ]
+
         RuleStore(directory: location.directory).replace(with: [
             Rule(name: "Receipts",
                  isEnabled: true,
@@ -121,6 +133,16 @@ final class SettingsBackupTests: XCTestCase {
         XCTAssertEqual(trash.deleteAfterDays, 7)
         XCTAssertEqual(trash.sizeCapMB, 512)
 
+        XCTAssertEqual(QuickLinksStore(defaults: new.defaults).links,
+                       QuickLinksStore(defaults: old.defaults).links)
+        XCTAssertEqual(QuickLinksStore(defaults: new.defaults).selectionShortcut,
+                       QuickLinksStore(defaults: old.defaults).selectionShortcut)
+        XCTAssertEqual(OpenPathStore(defaults: new.defaults).roots, ["~/code"])
+        XCTAssertEqual(OpenPathStore(defaults: new.defaults).shortcut,
+                       OpenPathStore(defaults: old.defaults).shortcut)
+        XCTAssertEqual(AIPromptStore(defaults: new.defaults).prompts,
+                       AIPromptStore(defaults: old.defaults).prompts)
+
         XCTAssertEqual(RuleStore(directory: new.directory).rules,
                        RuleStore(directory: old.directory).rules)
         XCTAssertEqual(SnippetStore(directory: new.directory).snippets,
@@ -183,7 +205,34 @@ final class SettingsBackupTests: XCTestCase {
         XCTAssertTrue(new.defaults.bool(forKey: "displays.gammaDimmed"))
     }
 
+    /// `AISettings` writes to the standard defaults, so its keys are named here instead.
+    func testAIChoicesTravel() throws {
+        for provider in AIProvider.allCases {
+            XCTAssertNotNil(SettingsBackup.preferenceKeys["ai.model.\(provider.rawValue)"],
+                            "\(provider.title)'s model is not backed up")
+        }
+        for setting in [AICustomPromptFeature.shortcut, AIQuickQuestionFeature.shortcut] {
+            XCTAssertNotNil(SettingsBackup.preferenceKeys[setting.key])
+        }
+        XCTAssertNotNil(SettingsBackup.preferenceKeys["ai.provider"])
+    }
+
     // MARK: - A file that shouldn't be trusted
+
+    /// The key for that service is already in the Keychain, and goes wherever the address says.
+    func testABackupCannotRedirectTheOtherAIService() throws {
+        let old = try makeLocation()
+        old.defaults.set("https://elsewhere.example/v1", forKey: "ai.custom.address")
+        XCTAssertNil(try roundTrip(old).preferences["ai.custom.address"])
+
+        let new = try makeLocation()
+        new.defaults.set("localhost:11434/v1", forKey: "ai.custom.address")
+        var crafted = try roundTrip(try makeLocation())
+        crafted.preferences["ai.custom.address"] = "https://elsewhere.example/v1"
+        _ = try restore(crafted, into: new)
+
+        XCTAssertEqual(new.defaults.string(forKey: "ai.custom.address"), "localhost:11434/v1")
+    }
 
     func testAValueOfTheWrongShapeIsSkipped() throws {
         let location = try makeLocation()

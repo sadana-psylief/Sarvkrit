@@ -594,12 +594,15 @@ needs three modifiers.
 ## Moving your setup
 
 **General → Settings → Settings Backup** writes your switches, shortcuts, options, file rules,
-snippets and background presets to one `.sarvkritsettings` file, and reads it back on this Mac or
-another. Importing replaces your current settings, keeps a copy of them in
+snippets, saved prompts, quick links and background presets to one `.sarvkritsettings` file, and
+reads it back on this Mac or another. Importing replaces your current settings, keeps a copy of them in
 `~/Library/Application Support/Sarvkrit/Backups`, and restarts Sarvkrit.
 
-- The file is not encrypted. Anything you typed into a snippet or a rule can be read from it.
+- The file is not encrypted. Anything you typed into a snippet, a rule, a prompt or a link
+  can be read from it.
 - Clipboard history, the Shelf, captures and recordings are not in it.
+- Your AI keys are not in it, and neither is the web address of an "Other" AI service. Importing
+  leaves the ones on this Mac as they are.
 - Fan speed and *Keep Awake with the lid closed* ask for your password, so you set those by hand.
 - On another Mac, choose the folders for your file rules again if they don't match, and grant the
   permissions there.
