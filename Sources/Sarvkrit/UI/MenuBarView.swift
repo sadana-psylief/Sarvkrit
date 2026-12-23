@@ -13,6 +13,7 @@ struct MenuBarView: View {
     @EnvironmentObject private var app: AppState
     /// Explicit observation of the Keep Awake feature, for the same reason `MenuBarLabel` needs it.
     @ObservedObject var keepAwakeFeature: KeepAwakeFeature
+    @ObservedObject private var usage = UsageCount.shared
 
     /// Which panel is showing, resolved from the persisted id on every read.
     ///
@@ -56,6 +57,8 @@ struct MenuBarView: View {
                 }
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
+
+            if usage.needsNotice { UsageCountNotice(usage: usage) }
 
             TrayPanelStrip(panels: panels, selection: selection)
 

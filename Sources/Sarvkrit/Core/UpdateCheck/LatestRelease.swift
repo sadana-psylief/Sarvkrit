@@ -1,8 +1,9 @@
 import Foundation
 
-/// The fields we use out of GitHub's `/releases/latest` payload.
+/// The fields we use out of GitHub's `/releases/latest` payload. sarvkrit.com answers the update
+/// check in the same shape, with only these fields, so its answer and GitHub's read alike.
 ///
-/// The launchd job writes GitHub's response to disk verbatim and this decodes it, rather than the
+/// The launchd job writes the response to disk verbatim and this decodes it, rather than the
 /// script extracting fields itself. That split is deliberate: `jq` only ships from macOS 15 and
 /// the deployment target is 14.4, and the alternatives (`python3` is a Command Line Tools shim
 /// that can prompt to install Xcode) are worse. `JSONDecoder` is already used all over this app.

@@ -53,6 +53,8 @@ struct GeneralSettingsView: View {
                 .foregroundStyle(.secondary)
             }
 
+            UsageCountSection(usage: .shared)
+
             SettingsBackupSection()
 
             Section {
@@ -71,24 +73,24 @@ struct GeneralSettingsView: View {
 }
 
 extension GeneralSettingsView {
-    /// Says what actually happens, because the app's whole pitch is that it doesn't phone home.
+    /// Says what actually happens, because people should not have to guess what leaves their Mac.
     /// The check is a separate launchd job precisely so it can be described in one sentence and
     /// switched off in a place that isn't Sarvkrit's own settings.
     var updateFooter: String {
         if UpdateCheckAgent.needsApproval {
-            return "Turned off in System Settings. Sarvkrit asks GitHub once a day whether there's a newer version, and sends nothing about you or your Mac."
+            return "Turned off in System Settings. Sarvkrit asks sarvkrit.com once a day whether there's a newer version."
         }
         if !app.automaticUpdateChecks {
-            return "Sarvkrit is not checking for updates. When this is on it asks GitHub once a day whether there's a newer version, and sends nothing about you or your Mac."
+            return "Sarvkrit is not checking for updates. When this is on it asks sarvkrit.com once a day whether there's a newer version."
         }
-        return "Asks GitHub once a day whether there's a newer version, and sends nothing about you or your Mac. It runs as a background item you can also switch off in System Settings → General → Login Items. \(lastCheckedDescription)"
+        return "Asks sarvkrit.com once a day whether there's a newer version. It runs as a background item you can also switch off in System Settings → General → Login Items. \(lastCheckedDescription)"
     }
 
     private var lastCheckedDescription: String {
         guard let lastChecked = app.updates.lastChecked else {
             return app.updates.lastFailure == nil
                 ? "It hasn't run yet."
-                : "The last attempt couldn't reach GitHub."
+                : "The last attempt couldn't get an answer."
         }
         let formatted = lastChecked.formatted(date: .abbreviated, time: .shortened)
         return app.updates.isStale
@@ -161,7 +163,7 @@ struct AboutView: View {
     /// Not `launchctl kickstart`: that invokes the script with no arguments, so it would hit the
     /// 20-hour throttle and do nothing, and a button that silently no-ops most of the time is
     /// worse than no button. This is the one place the app initiates a check, and only ever
-    /// because someone clicked. The app still makes no network call itself — `curl` does, in a
+    /// because someone clicked. The app makes no network call for this itself — `curl` does, in a
     /// separate process, exactly as it does when launchd runs it.
     private func checkNow() {
         guard let script = Bundle.main.url(

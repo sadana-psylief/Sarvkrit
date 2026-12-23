@@ -603,6 +603,7 @@ reads it back on this Mac or another. Importing replaces your current settings, 
 - Clipboard history, the Shelf, captures and recordings are not in it.
 - Your AI keys are not in it, and neither is the web address of an "Other" AI service. Importing
   leaves the ones on this Mac as they are.
+- Whether this Mac is counted (see [Privacy](#the-daily-count)) isn't in it either. Each Mac asks.
 - Fan speed and *Keep Awake with the lid closed* ask for your password, so you set those by hand.
 - On another Mac, choose the folders for your file rules again if they don't match, and grant the
   permissions there.
@@ -657,10 +658,39 @@ two separate grants.
 Clipboard history and the water log are kept on your Mac, in
 `~/Library/Application Support/Sarvkrit/`. They are never uploaded anywhere.
 
-**The AI actions are the one part of the app that talks to the network, and using them is your
-choice.** You bring your own key, or the address of a service that needs none, such as a model on
-your own Mac. Until you set one up, the app makes no network requests of its own. After that, it
-makes one only when you use an AI action or press **Check** in the AI settings.
+**Two things reach the network: the AI actions, and an update check once a day**, which can carry an
+anonymous count. The AI actions do nothing until you set them up, and you can switch off the count,
+or the whole check.
+
+### The daily count
+
+Sarvkrit has no accounts, so its maker can't tell whether ten people use it or ten thousand. So the
+[update check](#the-update-check) also counts your Mac, at most once a day, if you've had Sarvkrit
+open in the last day. It is the same request, with this added:
+
+- Sarvkrit's version, and your macOS version, such as 27.2;
+- Apple silicon or Intel;
+- whether this is your first count this month, yes or no.
+
+There is no name, no ID of you or your Mac, no file or app names, and nothing about what you do or
+which features you use. The last day you were counted is remembered on your Mac, and isn't sent.
+
+The request goes to [sarvkrit.com](https://sarvkrit.com). The site passes those four things to
+[Umami](https://umami.is), which adds them up next to the site's own statistics, as an event called
+`app-active-today`. **Your internet address stops at sarvkrit.com.** Any server you connect to sees
+it, and so does Cloudflare, which runs the site. It isn't passed on to Umami.
+
+Sarvkrit tells you about this in its menu before the first count. It starts counting when you press
+**OK**, or a day after the notice first appeared if you don't answer. Switch it off there, or at any
+time in **Settings → General → Count This Mac Anonymously**. Updates are still checked for with the
+count off. With automatic checks off, you are counted only if you press **Check Now**. The code is in
+`Sources/Sarvkrit/Core/UsageCount/` and the update check's script.
+
+### The AI actions
+
+**Using them is your choice.** You bring your own key, or the address of a service that needs none,
+such as a model on your own Mac. Sarvkrit contacts that service only when you use an AI action or
+press **Check** in the AI settings.
 
 Each request goes straight from your Mac to the service you chose. Sarvkrit's makers get none of it.
 It contains:
@@ -676,20 +706,24 @@ It does not include your clipboard history, earlier questions or answers, or the
 were in. What the service does with your text is up to its own terms, and OpenRouter passes it on to
 a company that runs the model. All of this code lives in `Sources/Sarvkrit/Features/AI/`.
 
-**One thing does reach the internet, and it is deliberately not part of the app.** Sarvkrit ships
-a launchd job that asks GitHub, roughly once a day, what the newest release is, and writes the
-answer to a file the app then reads. That is the whole of it: an unauthenticated `GET` with no
-token, no query string and no identifier of any kind. Nothing about you or your Mac is sent, and
-nothing is sent back.
+### The update check
+
+**This one is deliberately not part of the app.** Sarvkrit ships a launchd job that asks
+sarvkrit.com, roughly once a day, what the newest release is, and writes the answer to a file the app
+then reads. Unless it carries the count above, the request says nothing about you or your Mac: no
+token, no query string and no identifier of any kind. If sarvkrit.com can't answer, the job asks
+GitHub instead, and never sends GitHub the count.
 
 It is a separate job rather than code inside the app for a reason you can act on: you can read it
-(`Sarvkrit.app/Contents/Resources/check-for-update.sh` — eighty lines of shell), you can see
+(`Sarvkrit.app/Contents/Resources/check-for-update.sh`, a short shell script), you can see
 it listed under **System Settings → General → Login Items → Allow in the Background**, and you can
 switch it off there or in **Settings → General** without giving up anything else the app does.
 With it off, and no AI service set up, Sarvkrit makes no network requests whatsoever.
 
 Sarvkrit never installs an update itself. When a newer version exists it says so and shows you the
 command to run.
+
+### What the clipboard leaves out
 
 **Copies marked confidential are never recorded.** macOS has an established convention
 ([nspasteboard.org](https://nspasteboard.org/)) for marking a copy as "don't keep this", and password

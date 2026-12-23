@@ -189,6 +189,9 @@ struct SettingsBackup {
         // Where the Other AI service's key and the selected text are sent. A backup somebody else
         // wrote could point it at their server, and the key already in the Keychain would follow.
         "ai.custom.address",
+        // Whether this Mac may be counted is asked on each Mac. An imported file must not answer for
+        // its owner, nor clear a no.
+        "usageCount.enabled", "usageCount.noticeAnswered", "usageCount.noticeShownAt",
         // What Sarvkrit has changed on this Mac and still has to put back.
         "keepAwake.weSetSleepDisabled", "fanControl.weForcedIt", "displays.gammaDimmed",
         "sound.micRestoreVolume", "privacy.restoreVolume",
