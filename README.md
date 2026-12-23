@@ -153,10 +153,10 @@ but never switches the mode on by itself: a shortcut that quietly means somethin
 depending on which monitor a window is on would be worse than one that is occasionally suboptimal.
 
 **Snap areas** are off until you ask for them, since they change what an ordinary window drag does.
-Turn them on and dragging a window to an edge or corner shows a preview of where it will land.
-Only the edges and corners react — dragging across the middle of the screen does nothing. Each of
-the nine zones can be reassigned, and a window dragged away from its edge can be given back the
-size it had before.
+Turn them on and dragging a window to an edge or corner shows a preview of where it will land. A
+small area at the very center of the screen is a zone too, and centers the window; everywhere else
+does nothing, so ordinary window moves are unaffected. Each of the nine zones can be reassigned, and
+a window dragged away from its edge can be given back the size it had before.
 
 #### Quit on Close
 
@@ -179,6 +179,9 @@ with `all` or `any` of your conditions.
 
 **Then:** move, copy, rename, sort into a subfolder, add a tag, set a colour label, move to Trash, or
 notify.
+
+**Notify** shows a system notification. macOS asks for permission the first time a rule has something
+to say; if you say no, the rule's other actions still run.
 
 **Rename patterns** support these tokens:
 
@@ -380,6 +383,28 @@ at the same time that restores normal sleep **the moment Sarvkrit quits — incl
 so your Mac can't be left permanently awake in a bag. The one case that can't cover is restarting
 your Mac; if that happens, Sarvkrit tells you on next launch and offers to put it back.
 
+#### Water Reminder
+
+Keeps count of what you drink and reminds you when you fall behind. The reminders are paced toward a
+daily goal across your active hours, not fired on a fixed clock, so drinking early means you hear
+nothing.
+
+- **Log a drink** from the Water panel in one click: Glass, Bottle, or a size of your own. **Undo**
+  takes back the last one, and the pane lets you add one you forgot earlier in the day.
+- **Escalates quietly.** The menu bar drop fills first. Only if nothing is logged for 20 minutes
+  does a single notification follow, with **Drank**, **Snooze 15 min** and **Not today** buttons.
+  Ignore it and the next one waits twice as long.
+- **Stays out of the way.** Nothing pops up while the screen is locked, while you've stepped away,
+  during a call (camera or microphone in use), or while Focus is on. Come back from a long break and
+  you get one reminder a few minutes later, never a backlog.
+- **Done is done.** Once you reach the goal, nothing more today. A day turns over at 4 am, not
+  midnight, so a late glass counts toward the day you're still in.
+- **A history without guilt.** Two weeks of bars against the goal line. There are no streaks and no
+  red days.
+
+Logging works with the reminders switched off, if you just want the count. Goal, sizes, units (ml or
+fl oz), active hours, spacing and the quiet rules are in the pane.
+
 #### System Monitor
 
 Shows what your Mac is actually doing — **CPU**, **GPU**, **Power**, **Battery**, **Memory**,
@@ -562,6 +587,19 @@ needs three modifiers.
 
 ---
 
+## Moving your setup
+
+**General → Settings → Settings Backup** writes your switches, shortcuts, options, file rules,
+snippets and background presets to one `.sarvkritsettings` file, and reads it back on this Mac or
+another. Importing replaces your current settings, keeps a copy of them in
+`~/Library/Application Support/Sarvkrit/Backups`, and restarts Sarvkrit.
+
+- The file is not encrypted. Anything you typed into a snippet or a rule can be read from it.
+- Clipboard history, the Shelf, captures and recordings are not in it.
+- Fan speed and *Keep Awake with the lid closed* ask for your password, so you set those by hand.
+- On another Mac, choose the folders for your file rules again if they don't match, and grant the
+  permissions there.
+
 ## Permissions
 
 Sarvkrit asks for as little as it can, and each feature says what it needs.
@@ -590,6 +628,12 @@ prompts for this normally.
 Sarvkrit by hand in System Settings → Privacy & Security → Full Disk Access. Sarvkrit tells you when
 it's missing and links you there, rather than silently doing nothing.
 
+**Notifications** — Water Reminder only, asked the first time you switch it on. Say no and the
+reminders still work, as the menu bar drop alone. Sarvkrit asks for banners only, never sound, and
+sends them as ordinary notifications, never time-sensitive ones, so Focus holds them back. Telling
+whether you're at the Mac or on a call needs nothing extra: idle time is read without Accessibility,
+and the camera and microphone are checked for *in use*, never opened.
+
 **Nothing at all** — Keep Awake, Displays, System Monitor and the audio device switcher ask for no
 permission of any kind. Two of them read through private but *unprivileged* interfaces, which is
 described where each one is: see [System Monitor](#system-monitor) for temperatures and
@@ -602,8 +646,8 @@ two separate grants.
 
 ## Privacy
 
-Clipboard history is kept on your Mac, in `~/Library/Application Support/Sarvkrit/`. It is never
-uploaded anywhere.
+Clipboard history and the water log are kept on your Mac, in
+`~/Library/Application Support/Sarvkrit/`. They are never uploaded anywhere.
 
 **The AI actions are the one part of the app that talks to the network, and using them is your
 choice.** You bring your own key, or the address of a service that needs none, such as a model on

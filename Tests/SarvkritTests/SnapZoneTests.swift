@@ -28,6 +28,8 @@ final class SnapZoneTests: XCTestCase {
     func testTheCentreIsASmallTargetNotEverythingInside() {
         XCTAssertEqual(zone(800, 500), .center)
         XCTAssertNil(zone(800, 620), "just outside the centre target is no zone, not centre")
+        // What the Snap Areas caption and the README promise the centre does.
+        XCTAssertEqual(SnapZoneLayout.defaultAction(for: .center, ultrawide: false), .center)
     }
 
     // MARK: - Corners beat edges

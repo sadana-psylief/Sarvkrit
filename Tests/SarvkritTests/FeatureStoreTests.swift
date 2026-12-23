@@ -65,8 +65,8 @@ final class FeatureStoreTests: XCTestCase {
                              "app-sweep", "shelf", "screenshot", "screen-recording", "pin-to-screen", "audio-switcher",
                              "mute-microphone", "music-blocker",
                              "volume-mixer", "privacy-guard",
-                             "displays", "keep-awake", "system-monitor", "fan-control",
-                             "quick-links", "open-path", "ai", "ai-prompts",
+                             "displays", "keep-awake", "water-reminder", "system-monitor",
+                             "fan-control", "quick-links", "open-path", "ai", "ai-prompts",
                              "ai-custom-prompt", "ai-quick-question"])
     }
 }

@@ -26,9 +26,11 @@ final class PinnedShotController: NSObject {
         init(panel: FloatingPanel) { self.panel = panel }
     }
 
-    private var pins: [Pin] = []
+    private(set) var pins: [Pin] = []
 
     var count: Int { pins.count }
+
+    var hasLockedPins: Bool { pins.contains(where: \.isLocked) }
 
     /// Pins an image, over the rect it was captured from when that is still on a display.
     ///

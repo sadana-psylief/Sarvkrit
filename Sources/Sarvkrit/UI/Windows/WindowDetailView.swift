@@ -117,8 +117,8 @@ struct WindowDetailView: View {
         } footer: {
             Text("""
                 Drag a window to a screen edge or corner and a preview shows where it will land. \
-                Only the edges and corners react — dragging across the middle of the screen does \
-                nothing, so ordinary window moves are unaffected.
+                Dropping one on the small area at the very center of the screen centers it. The rest \
+                of the screen does nothing, so ordinary window moves are unaffected.
                 """)
                 .font(.caption)
                 .foregroundStyle(.secondary)
