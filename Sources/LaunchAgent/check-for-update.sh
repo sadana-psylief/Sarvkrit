@@ -2,10 +2,11 @@
 #
 # Sarvkrit's update check, and deliberately not part of the app.
 #
-# The app itself only talks to the network for the AI actions, with a service you set up. This
-# launchd job is the one other thing that does: it is described in Contents/Library/LaunchAgents/,
-# and you can switch it off in System Settings -> General -> Login Items -> Allow in the
-# Background. All it does is ask GitHub what the newest release is and drop the answer in a file.
+# The app itself talks to the network for the AI actions, with a service you set up, and for one
+# anonymous count a day that you can switch off. This launchd job is the one other thing that does:
+# it is described in Contents/Library/LaunchAgents/, and you can switch it off in System Settings ->
+# General -> Login Items -> Allow in the Background. All it does is ask GitHub what the newest
+# release is and drop the answer in a file.
 # It sends nothing about you: no account, no token, no query string, no identifier of any kind.
 #
 # Nothing here parses JSON. `jq` only ships from macOS 15 and this app supports 14.4, and

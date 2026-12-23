@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         reconcileKeepAwake()
         reconcileUpdateAgent()
         observeActivation()
+        UsageCount.shared.start()
 
         // Anything the Finder handed us before this point can be opened now. See
         // `application(_:open:)` for why it has to wait.

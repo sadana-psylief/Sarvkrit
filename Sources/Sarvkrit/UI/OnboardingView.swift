@@ -26,8 +26,8 @@ struct OnboardingView: View {
             Section {
                 Text("""
                     Sarvkrit watches for the specific keys and clicks you've switched on, and \
-                    nothing else. It doesn't record what you type, and it never sends anything \
-                    off your Mac. macOS calls this Accessibility access because it's the same \
+                    nothing else. It doesn't record what you type, and none of it leaves \
+                    your Mac. macOS calls this Accessibility access because it's the same \
                     permission apps use to control the interface on your behalf.
                     """)
                     .font(.callout)
