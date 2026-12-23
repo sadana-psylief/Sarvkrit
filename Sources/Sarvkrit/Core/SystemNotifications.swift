@@ -92,8 +92,9 @@ final class SystemNotifications: NSObject, NotificationPosting, UNUserNotificati
         content.body = body
         content.categoryIdentifier = category
         content.sound = nil
-        // Passive: shown, but never breaks through Focus. Nothing about water is time-sensitive.
-        content.interruptionLevel = .passive
+        // Active, the default: shows a banner, and Focus still holds it back. Passive would file it in
+        // Notification Center without ever showing one.
+        content.interruptionLevel = .active
         let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
         center.add(request) { [weak self] error in
             if let error {

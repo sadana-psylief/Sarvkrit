@@ -567,9 +567,9 @@ it's missing and links you there, rather than silently doing nothing.
 
 **Notifications** — Water Reminder only, asked the first time you switch it on. Say no and the
 reminders still work, as the menu bar drop alone. Sarvkrit asks for banners only, never sound, and
-marks every reminder as passive so it never breaks through Focus. Telling whether you're at the Mac
-or on a call needs nothing extra: idle time is read without Accessibility, and the camera and
-microphone are checked for *in use*, never opened.
+sends them as ordinary notifications, never time-sensitive ones, so Focus holds them back. Telling
+whether you're at the Mac or on a call needs nothing extra: idle time is read without Accessibility,
+and the camera and microphone are checked for *in use*, never opened.
 
 **Nothing at all** — Keep Awake, Displays, System Monitor and the audio device switcher ask for no
 permission of any kind. Two of them read through private but *unprivileged* interfaces, which is

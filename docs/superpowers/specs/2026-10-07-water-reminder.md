@@ -40,8 +40,8 @@ window.
 
 **Suppression.** The screen is locked, the system or display is asleep, you've been idle past the
 threshold, or the camera or microphone is in use. Suppression holds back the notification; the icon
-still changes. Focus is handled by macOS itself, because reminders are system notifications marked
-`.passive`.
+still changes. Focus is handled by macOS itself, because reminders are ordinary (`.active`) system
+notifications. Not `.passive`: macOS files those in Notification Center without showing a banner.
 
 **Not trusting timers.** Every timestamp that matters is persisted (`waterReminder.*` in
 UserDefaults), and the whole decision is recomputed on wake, unlock, every log, and a single timer
