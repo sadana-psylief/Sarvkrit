@@ -116,10 +116,8 @@ struct VolumeMixerTrayView: View {
 
     private func icon(for process: AudioProcess) -> some View {
         Group {
-            if let icon = NSWorkspace.shared
-                .urlForApplication(withBundleIdentifier: process.bundleID)
-                .map({ NSWorkspace.shared.icon(forFile: $0.path) }) {
-                Image(nsImage: icon).resizable()
+            if let url = process.appURL {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()
             } else {
                 Image(systemName: "app").resizable().foregroundStyle(.secondary)
             }
