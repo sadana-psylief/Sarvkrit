@@ -58,8 +58,27 @@ final class DisplaysFeature: Feature, ObservableObject {
     /// the panel is next opened or a display is plugged in.
     private static let retryDelays: [TimeInterval] = [3, 10]
 
-    init(defaults: UserDefaults = .standard, link: MonitorLink = MonitorLink()) {
-        control = BrightnessControl(defaults: defaults, link: link)
+    /// How long a monitor that was just plugged in gets to wake up, and how often it is asked
+    /// meanwhile. It is asked again even once it has answered, because its first answer can be
+    /// wrong: an LG HDR WQHD plugged back in at 41% said 100%, and 41% two seconds later.
+    struct Settling {
+        var duration: TimeInterval = 12
+        var interval: TimeInterval = 2
+    }
+    private let settling: Settling
+    /// Which plugging-in the settling timer belongs to.
+    private var settlingRound = 0
+    private let connectedDisplays: () -> [ConnectedDisplay]
+
+    /// - Parameters:
+    ///   - connectedDisplays: injected, like `settling`, so plugging a monitor in can be tested
+    ///     without one.
+    init(control: BrightnessControl,
+         connectedDisplays: @escaping () -> [ConnectedDisplay] = DisplayList.current,
+         settling: Settling = Settling()) {
+        self.control = control
+        self.connectedDisplays = connectedDisplays
+        self.settling = settling
         // Before anything else, and whether or not the feature is switched on: this clears a gamma
         // table left behind by a crash, and only this app knows to look. A user whose screen came
         // back dim after a crash would have no way to connect it to Sarvkrit.
@@ -71,6 +90,10 @@ final class DisplaysFeature: Feature, ObservableObject {
         control.onMonitorLost = { [weak self] in
             MainActor.assumeIsolated { self?.monitorWasLost() }
         }
+    }
+
+    convenience init(defaults: UserDefaults = .standard, link: MonitorLink = MonitorLink()) {
+        self.init(control: BrightnessControl(defaults: defaults, link: link))
     }
 
     func activate() {
@@ -100,7 +123,7 @@ final class DisplaysFeature: Feature, ObservableObject {
     /// The displays macOS can answer for are read at once. External monitors are asked over the
     /// cable, and fill in when they reply.
     func refresh() {
-        let connected = DisplayList.current()
+        let connected = connectedDisplays()
         MainActor.assumeIsolated {
             displays = connected
             // The settings pane lists the displays while the feature is off, too. Off means off:
@@ -118,7 +141,11 @@ final class DisplaysFeature: Feature, ObservableObject {
             MainActor.assumeIsolated {
                 guard let self, self.generation == token else { return }
                 self.readLevels()
-                self.retryIfSilent(after: delays)
+                if self.control.settlingDisplays.isEmpty {
+                    self.retryIfSilent(after: delays)
+                } else {
+                    self.askAgainWhileSettling()
+                }
             }
         }
     }
@@ -132,6 +159,35 @@ final class DisplaysFeature: Feature, ObservableObject {
             MainActor.assumeIsolated {
                 guard let self, self.isRunning, self.generation == token else { return }
                 self.askMonitors(retrying: delays.dropFirst())
+            }
+        }
+    }
+
+    @MainActor
+    private func askAgainWhileSettling() {
+        let token = generation
+        DispatchQueue.main.asyncAfter(deadline: .now() + settling.interval) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.isRunning, self.generation == token,
+                      !self.control.settlingDisplays.isEmpty else { return }
+                self.askMonitors(retrying: Self.retryDelays[...])
+            }
+        }
+    }
+
+    /// Starts the wait for monitors that have just appeared, and ends it whatever they do.
+    @MainActor
+    private func settle(_ ids: Set<CGDirectDisplayID>) {
+        settlingRound += 1
+        guard !ids.isEmpty else { return }
+        control.beginSettling(ids)
+        let round = settlingRound
+        DispatchQueue.main.asyncAfter(deadline: .now() + settling.duration) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.isRunning, self.settlingRound == round else { return }
+                self.control.finishSettling()
+                self.readLevels()
+                self.askMonitors(retrying: Self.retryDelays[...])
             }
         }
     }
@@ -196,16 +252,25 @@ final class DisplaysFeature: Feature, ObservableObject {
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil, queue: .main
         ) { [weak self] _ in
-            guard let self else { return }
-            // The same notification announces a new resolution, a moved Dock and a change in HDR
-            // headroom, sometimes in bursts. None of those is a reason to go back to the monitors,
-            // or to take a slider away from under a finger while they are asked again.
-            guard DisplayList.current() != self.displays else { return }
-            // What a display can do is a property of that display, so the answers have to be
-            // thrown away when the set of displays changes.
-            self.control.invalidate()
-            self.refresh()
+            MainActor.assumeIsolated { self?.screensChanged() }
         }
+    }
+
+    @MainActor
+    func screensChanged() {
+        // The same notification announces a new resolution, a moved Dock and a change in HDR
+        // headroom, sometimes in bursts. None of those is a reason to go back to the monitors,
+        // or to take a slider away from under a finger while they are asked again.
+        let connected = connectedDisplays()
+        guard connected != displays else { return }
+        let ids = Set(connected.map(\.id))
+        let arrived = ids.subtracting(displays.map(\.id))
+        let stillSettling = control.settlingDisplays.intersection(ids)
+        // What a display can do is a property of that display, so the answers have to be
+        // thrown away when the set of displays changes.
+        control.invalidate()
+        settle(arrived.union(stillSettling))
+        refresh()
     }
 
     @MainActor

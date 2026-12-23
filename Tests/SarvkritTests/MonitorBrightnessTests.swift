@@ -466,6 +466,80 @@ final class MonitorBrightnessTests: XCTestCase {
         XCTAssertNil(control.answer(from: external))
     }
 
+    // MARK: - Plugging a monitor back in
+
+    /// Plugs the monitor in, on a feature that was running without it.
+    @MainActor
+    private func plugIn(_ ports: @escaping () -> [FakePort], duration: TimeInterval = 5)
+        -> DisplaysFeature {
+        let link = MonitorLink(findPorts: ports, pause: { _ in })
+        let control = BrightnessControl(
+            defaults: UserDefaults(suiteName: "displays.\(UUID())")!, link: link,
+            readBacklight: { _ in 1 }, identify: { [dell] _ in dell }, isInHDRMode: { _ in true })
+        var connected: [ConnectedDisplay] = []
+        let feature = DisplaysFeature(control: control, connectedDisplays: { connected },
+                                      settling: .init(duration: duration, interval: 0.02))
+        feature.activate()
+        connected = [external]
+        feature.screensChanged()
+        return feature
+    }
+
+    @MainActor
+    func testAMonitorStillWakingUpIsNotShownAtFull() {
+        let port = FakePort(dell)
+        port.replies = []
+        let feature = plugIn({ [port] })
+        defer { feature.deactivate() }
+        // Asked, four times over, and asked again.
+        waitUntil { port.questions > MonitorConversation.attempts * 2 }
+        XCTAssertNil(feature.levels[external.id])
+        XCTAssertTrue(feature.isWaiting(for: external))
+        XCTAssertEqual(feature.explanation(for: external), "Asking the monitor…")
+
+        port.replies = nil
+        waitUntil { feature.levels[self.external.id] == 0.5 }
+        XCTAssertEqual(feature.channel(for: external), .ddc)
+    }
+
+    @MainActor
+    func testAMonitorWhoseConnectionTurnsUpLateIsStillFound() {
+        let port = FakePort(dell)
+        let lock = NSLock()
+        var looks = 0
+        let feature = plugIn({
+            lock.lock()
+            defer { lock.unlock() }
+            looks += 1
+            return looks > 3 ? [port] : []
+        })
+        defer { feature.deactivate() }
+        waitUntil { feature.levels[self.external.id] != nil }
+        XCTAssertEqual(feature.levels[external.id], 0.5)
+    }
+
+    @MainActor
+    func testAFirstAnswerThatWasWrongIsPutRight() {
+        let port = FakePort(dell)
+        port.replies = [Self.reply(current: 100, maximum: 100)]
+        let feature = plugIn({ [port] })
+        defer { feature.deactivate() }
+        waitUntil { feature.levels[self.external.id] == 1 }
+        port.replies = nil
+        waitUntil { feature.levels[self.external.id] == 0.5 }
+    }
+
+    @MainActor
+    func testAMonitorThatNeverAnswersIsDimmedInTheEnd() {
+        let port = FakePort(dell)
+        port.replies = []
+        let feature = plugIn({ [port] }, duration: 0.2)
+        defer { feature.deactivate() }
+        waitUntil { !feature.isWaiting(for: self.external) }
+        XCTAssertEqual(feature.channel(for: external), .gamma)
+        XCTAssertEqual(feature.levels[external.id], 1)
+    }
+
     func testEveryReasonForDimmingIsExplained() {
         let reasons: [MonitorAnswer] = [.silent, .twins, .stuck, .unsupported, .unreachable]
         let lines = reasons.map { BrightnessChannel.gamma.explanation(after: $0) }

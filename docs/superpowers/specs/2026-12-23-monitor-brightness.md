@@ -51,6 +51,7 @@ Docks and adapters vary, and some drop these messages.
 | What happens | What Sarvkrit does |
 |---|---|
 | No answer when first asked | Four tries about 50 ms apart, then macOS's slider where its claim is believed, or else dims and says the monitor didn't answer. Asks again after 3 and 10 seconds, since a waking monitor is slow to listen, and whenever the panel opens |
+| It has only just been plugged in | No slider and "Asking the monitor…" for up to 12 seconds, asked every 2, then the row above. Asked throughout, even once it answers, because the first answer can be wrong. The LG says 100% just after it is plugged in, then its real level about two seconds later, and the slider shows both |
 | It says it has no brightness control | Dims and says so. Not retried by itself |
 | It stops answering during a drag | Four tries, then the same choice, with dimming starting from 100%. Retried as above |
 | It comes back while the picture is dimmed | The dimming is undone and the slider becomes the real one |
@@ -106,8 +107,8 @@ on dimming, but does not fix it.
 
 `MonitorBrightnessTests`: request and reply bytes against values worked out by hand; every byte of a
 reply damaged in turn; matching, twins and blank serials; retries; a drag of a hundred values; a
-monitor that stops answering; a call that never returns; an answer that is older than the slider. A
-stand-in port plays the monitor, so these need no hardware.
+monitor that stops answering; a call that never returns; an answer that is older than the slider; a
+monitor plugged back in that is slow to wake. A stand-in port plays the monitor, so these need no hardware.
 
 **By hand, on a real monitor:**
 
@@ -117,7 +118,8 @@ stand-in port plays the monitor, so these need no hardware.
 4. Change the brightness with the monitor's buttons, then reopen the panel. It has the new value.
 5. Switch DDC/CI off in the monitor's menu and reopen the panel. It dims and says why. Switch it on
    and reopen. The real slider is back, and the picture is no longer dimmed.
-6. Unplug and replug, then sleep and wake. The slider comes back within about ten seconds.
+6. Unplug and replug at 50%, then sleep and wake. The slider is back at 50% within about ten
+   seconds. It may show 100% for the first two.
 7. Type in another app while dragging, and while the monitor is asleep. No keystroke lags.
 8. With two monitors, each slider moves its own.
 9. Quit Sarvkrit. The monitor keeps its brightness.

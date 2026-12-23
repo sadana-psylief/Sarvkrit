@@ -110,6 +110,9 @@ final class BrightnessControl {
     /// Monitors whose slider has moved since the last question went out. The answer to that
     /// question is older than the slider, and must not drag it back.
     private var movedSinceAsking: Set<CGDirectDisplayID> = []
+    /// Monitors that have only just been plugged in. Until they have had time to wake up, no answer
+    /// means "not yet", not "never".
+    private var settling: Set<CGDirectDisplayID> = []
     /// Which question the next answer should belong to. Anything older is about displays that may
     /// have been unplugged since.
     private var question = 0
@@ -151,8 +154,23 @@ final class BrightnessControl {
         claimed.removeAll()
         answers.removeAll()
         asked.removeAll()
+        settling.removeAll()
         question += 1
     }
+
+    // MARK: - Just plugged in
+
+    /// Gives these displays time to wake up before their silence is taken for an answer.
+    ///
+    /// macOS announces a monitor before the monitor is ready to talk, and sometimes before there is
+    /// a connection to talk over. Falling back to dimming in that gap would show a slider at 100%,
+    /// whatever the monitor is at, and moving it would darken the picture instead.
+    func beginSettling(_ ids: Set<CGDirectDisplayID>) { settling = ids }
+
+    /// Whatever they say from here on is taken at its word.
+    func finishSettling() { settling.removeAll() }
+
+    var settlingDisplays: Set<CGDirectDisplayID> { settling }
 
     // MARK: - Monitors
 
@@ -191,7 +209,12 @@ final class BrightnessControl {
 
     /// A question is out and there is nothing to show yet.
     func isWaiting(for display: ConnectedDisplay) -> Bool {
-        asked.contains(display.id) && answers[display.id] == nil
+        guard asked.contains(display.id) else { return false }
+        switch answers[display.id] {
+        case nil: return true
+        case .silent?, .unreachable?: return settling.contains(display.id)
+        case .brightness?, .unsupported?, .twins?, .stuck?: return false
+        }
     }
 
     private func monitorBrightness(_ id: CGDirectDisplayID) -> DDCBrightness? {
