@@ -1,5 +1,6 @@
 import AppKit
 import CoreGraphics
+import CoreText
 import Foundation
 
 /// Drawing the keystroke pills.
@@ -39,12 +40,22 @@ enum KeystrokeRenderer {
             context.setFillColor(CGColor(red: 0.08, green: 0.08, blue: 0.09, alpha: 0.86))
             context.fillPath()
 
+            // **Drawn into `context` itself, not with `NSAttributedString.draw(at:)`.** That draws
+            // into `NSGraphicsContext.current`, which an export does not have, so exported pills
+            // came out blank.
+            //
             // Core Text draws bottom-up; the surrounding context is top-left, so the label is
             // flipped back for its own draw and no further.
             context.translateBy(x: 0, y: rect.midY * 2)
             context.scaleBy(x: 1, y: -1)
-            pill.text.draw(at: CGPoint(x: rect.minX + padding,
-                                       y: rect.midY - pill.text.size().height / 2))
+            let line = CTLineCreateWithAttributedString(pill.text)
+            var ascent: CGFloat = 0
+            var descent: CGFloat = 0
+            _ = CTLineGetTypographicBounds(line, &ascent, &descent, nil)
+            context.textMatrix = .identity
+            context.textPosition = CGPoint(x: rect.minX + padding,
+                                           y: rect.midY - (ascent - descent) / 2)
+            CTLineDraw(line, context)
             context.restoreGState()
             x += pill.width + gap
         }
