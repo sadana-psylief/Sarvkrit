@@ -74,14 +74,14 @@ enum FanHelperScript {
     /// Stands in for the staged helper's path until PlistBuddy replaces it.
     static let stagedPlaceholder = "STAGED_HELPER"
 
-    static func jobPlist(arguments: [String]) -> String {
+    static func jobPlist(label: String = jobLabel, arguments: [String]) -> String {
         let strings = arguments.map { "<string>\(xmlEscaped($0))</string>" }.joined()
         return """
         <?xml version="1.0" encoding="UTF-8"?>
         <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" \
         "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
         <plist version="1.0"><dict>\
-        <key>Label</key><string>\(jobLabel)</string>\
+        <key>Label</key><string>\(label)</string>\
         <key>ProgramArguments</key><array>\(strings)</array>\
         <key>RunAtLoad</key><true/>\
         <key>KeepAlive</key><false/>\

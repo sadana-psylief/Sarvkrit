@@ -50,13 +50,23 @@ final class KeepAwakeFeature: Feature, ObservableObject {
     /// through here, and a test that reached the real one would raise a root password dialog in
     /// the middle of `make test`.
     private let runPrivileged: (String) -> Bool
+    /// Injected so a test's answer doesn't depend on whether this Mac can sleep.
+    private let readFlag: () -> Bool?
+    private let expiryRecheckDelay: TimeInterval
+
+    /// Longer than the watchdog's five-second look, so by then it has restored sleep.
+    static let expiryRecheckDelay: TimeInterval = 7
 
     init(
         defaults: UserDefaults = .standard,
-        runPrivileged: @escaping (String) -> Bool = SleepDisableFlag.runPrivileged
+        runPrivileged: @escaping (String) -> Bool = SleepDisableFlag.runPrivileged,
+        readFlag: @escaping () -> Bool? = SleepDisableFlag.currentState,
+        expiryRecheckDelay: TimeInterval = KeepAwakeFeature.expiryRecheckDelay
     ) {
         self.defaults = defaults
         self.runPrivileged = runPrivileged
+        self.readFlag = readFlag
+        self.expiryRecheckDelay = expiryRecheckDelay
     }
 
     // MARK: - Settings
@@ -90,9 +100,27 @@ final class KeepAwakeFeature: Feature, ObservableObject {
         }
         set {
             guard newValue != duration else { return }
+            // Sent even when the change is refused, so the picker goes back to what is stored.
             objectWillChange.send()
+            guard isRunning else {
+                defaults.set(newValue.rawValue, forKey: Self.durationKey)
+                return
+            }
+            let deadline = Self.expiry(of: newValue)
+            if lidClosed {
+                // The watchdog is root's and has the old deadline, so moving it costs a password.
+                // The old timer waits meanwhile, and picks up where it was if the answer is no.
+                let previous = expiresAt
+                startTimer(until: nil)
+                guard armWatchdog(for: newValue, expiresAt: deadline) else {
+                    startTimer(until: previous)
+                    reconcile(afterFailedRearm: true)
+                    return
+                }
+            }
             defaults.set(newValue.rawValue, forKey: Self.durationKey)
-            if isRunning { restartTimer() }
+            startTimer(until: deadline)
+            reconcile()
         }
     }
 
@@ -157,19 +185,25 @@ final class KeepAwakeFeature: Feature, ObservableObject {
             reconcile()
             return
         }
-        let script = SleepDisableFlag.enableScript(
-            pid: ProcessInfo.processInfo.processIdentifier,
-            watchdogSeconds: Int(duration.watchdogSeconds)
-        )
-        if runPrivileged(script) {
-            weSetFlag = true
-            log.notice("sleep disabled system-wide, with a watchdog to restore it")
-        } else {
+        if !armWatchdog(for: duration, expiresAt: expiresAt) {
             // Cancelled or failed — don't leave the toggle claiming something untrue.
             objectWillChange.send()
             defaults.set(false, forKey: Self.lidClosedKey)
         }
         reconcile()
+    }
+
+    /// Disables sleep and starts the watchdog that restores it at the same moment the timer runs
+    /// out, or at the ceiling when there is no timer. False if the user said no or it failed.
+    private func armWatchdog(for duration: KeepAwakeDuration, expiresAt: Date?) -> Bool {
+        let script = SleepDisableFlag.enableScript(
+            pid: ProcessInfo.processInfo.processIdentifier,
+            deadline: expiresAt ?? Date().addingTimeInterval(duration.watchdogSeconds)
+        )
+        guard runPrivileged(script) else { return false }
+        weSetFlag = true
+        log.notice("sleep disabled system-wide, with a watchdog to restore it")
+        return true
     }
 
     /// Asks the user to restore normal sleep. Only ever called from an explicit click.
@@ -201,12 +235,17 @@ final class KeepAwakeFeature: Feature, ObservableObject {
     /// thread: the event tap's run loop is there, and a blocking fork shows up as input latency in
     /// whatever app the user happens to be typing in. The answer is applied when it arrives, and
     /// the pane simply renders with what it already had until then.
-    func reconcile() {
+    ///
+    /// - Parameter afterFailedRearm: a new watchdog was asked for and didn't start. Cancelling the
+    ///   password leaves the old one in place, but a script that failed partway has put sleep
+    ///   back, and then the lid-closed switch must not go on claiming otherwise.
+    func reconcile(afterFailedRearm: Bool = false) {
         let weSet = weSetFlag
         let wantsLidClosed = isRunning && lidClosed
 
-        Self.reconcileQueue.async { [weak self] in
-            let flagIsOn = SleepDisableFlag.currentState() ?? false
+        Self.reconcileQueue.async { [weak self, readFlag] in
+            let reported = readFlag()
+            let flagIsOn = reported ?? false
             DispatchQueue.main.async {
                 guard let self else { return }
                 let situation = KeepAwakeState.Situation(
@@ -218,6 +257,10 @@ final class KeepAwakeFeature: Feature, ObservableObject {
                 self.hasStrandedFlag = KeepAwakeState.showsStrandedWarning(for: situation)
                 // Once the flag is genuinely gone, stop claiming ownership of it.
                 if !flagIsOn { self.weSetFlag = false }
+                if afterFailedRearm, reported == false {
+                    self.objectWillChange.send()
+                    self.defaults.set(false, forKey: Self.lidClosedKey)
+                }
             }
         }
     }
@@ -227,15 +270,20 @@ final class KeepAwakeFeature: Feature, ObservableObject {
 
     // MARK: - Timer
 
+    private static func expiry(of duration: KeepAwakeDuration) -> Date? {
+        duration.seconds.map { Date().addingTimeInterval($0) }
+    }
+
     private func restartTimer() {
+        startTimer(until: Self.expiry(of: duration))
+    }
+
+    private func startTimer(until deadline: Date?) {
         timer?.invalidate()
         timer = nil
-        expiresAt = nil
-
-        guard let seconds = duration.seconds else { return }
-        let deadline = Date().addingTimeInterval(seconds)
         expiresAt = deadline
 
+        guard let deadline else { return }
         let timer = Timer(fire: deadline, interval: 0, repeats: false) { [weak self] _ in
             self?.expire()
         }
@@ -244,13 +292,19 @@ final class KeepAwakeFeature: Feature, ObservableObject {
     }
 
     /// Releasing the assertion needs no privileges; the watchdog clears the system flag on the
-    /// same deadline, so nothing here has to ask for a password.
-    private func expire() {
+    /// same deadline, so nothing here has to ask for a password. It looks every few seconds rather
+    /// than on the dot, so the state is read again once it has had time to act.
+    ///
+    /// Internal, not private: the shortest timer is half an hour, which is no length for a test.
+    func expire() {
         log.notice("keep awake expired")
         assertion.release()
         isRunning = false
         expiresAt = nil
         reconcile()
+        DispatchQueue.main.asyncAfter(deadline: .now() + expiryRecheckDelay) { [weak self] in
+            self?.reconcile()
+        }
     }
 
     /// Whether the *machine* currently cannot sleep — the flag being on, whoever set it. Read by

@@ -387,6 +387,9 @@ at the same time that restores normal sleep **the moment Sarvkrit quits — incl
 so your Mac can't be left permanently awake in a bag. The one case that can't cover is restarting
 your Mac; if that happens, Sarvkrit tells you on next launch and offers to put it back.
 
+That task also stops when *Stay awake for* runs out, so **changing the duration while the lid-closed
+option is on asks for your password again**. Cancel, and the old duration stays.
+
 #### Water Reminder
 
 Keeps count of what you drink and reminds you when you fall behind. The reminders are paced toward a
