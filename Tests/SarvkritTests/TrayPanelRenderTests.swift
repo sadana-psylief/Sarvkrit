@@ -212,10 +212,16 @@ final class TrayPanelRenderTests: XCTestCase {
     func testTheDisplaysPanelRendersTheRealDisplays() throws {
         // The feature lists nothing until it is switched on, so a panel rendered against a fresh
         // one says only that the empty state lays out. This is the populated path.
-        let feature = DisplaysFeature()
+        //
+        // With no way to reach a monitor, so that drawing a picture sends nothing down a cable.
+        let feature = DisplaysFeature(link: MonitorLink(findPorts: { [] }))
         feature.activate()
         defer { feature.deactivate() }
         XCTAssertFalse(feature.displays.isEmpty, "this Mac has at least one display")
+        let deadline = Date().addingTimeInterval(5)
+        while feature.displays.contains(where: feature.isWaiting(for:)), Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        }
 
         for scheme in [ColorScheme.light, .dark] {
             let rep = try snapshot(

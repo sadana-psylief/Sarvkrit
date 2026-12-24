@@ -20,8 +20,9 @@ struct DisplaysDetailView: View {
                 }
                 ForEach(feature.displays) { display in
                     LabeledContent(display.name) {
-                        Text(describe(feature.channel(for: display)))
+                        Text(describe(display))
                             .foregroundStyle(.secondary)
+                            .help(feature.explanation(for: display) ?? "")
                     }
                 }
             } header: {
@@ -38,8 +39,11 @@ struct DisplaysDetailView: View {
         .onAppear { feature.refresh() }
     }
 
-    private func describe(_ channel: BrightnessChannel) -> String {
-        switch channel {
+    private func describe(_ display: ConnectedDisplay) -> String {
+        if feature.isWaiting(for: display) { return "Asking the monitor…" }
+        // Nothing is sent to a monitor while the feature is off, so nothing is known about it.
+        if feature.isUnasked(display) { return "Not asked yet" }
+        switch feature.channel(for: display) {
         case .displayServices: return "Backlight"
         case .ddc: return "Monitor controls (DDC)"
         case .gamma: return "Dims the picture"
