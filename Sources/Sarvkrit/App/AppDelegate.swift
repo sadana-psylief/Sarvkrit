@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import OSLog
 import SwiftUI
 
@@ -19,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         observeDuplicateLaunches()
         wireClipboardPicker()
         wireShelf()
+        wireDock()
         wireCutPasteToasts()
         wireScreenshots()
         wireRecording()
@@ -327,6 +329,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if armed { NotchController.shared.dragBegan() } else { NotchController.shared.dragEnded() }
             }
         }
+    }
+
+    private var notchForDock: AnyCancellable?
+
+    private func wireDock() {
+        guard let dock = AppState.shared.features
+            .compactMap({ $0 as? DockFeature }).first else { return }
+        let notch = AppState.shared.features.compactMap { $0 as? NotchFeature }.first
+        DockController.shared.configure(feature: dock) { notch?.isActive == true }
+        // Along the top, the Dock makes room for the notch, so it moves when the notch is switched.
+        notchForDock = notch?.$isActive.dropFirst().receive(on: DispatchQueue.main).sink { _ in dock.relayout?() }
     }
 
     /// The clipboard feature raises the picker through a closure so it never has to know about the

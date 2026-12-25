@@ -73,8 +73,22 @@
 	<string>Sarvkrit needs access to your Downloads folder to apply the file rules you create.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Sarvkrit</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Sarvkrit shows today’s events on the Dock. They stay on this Mac.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Sarvkrit shows today’s events on the Dock. They stay on this Mac.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Sarvkrit shows reminders that are due on the Dock, and can mark one complete when you click it.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>Sarvkrit shows reminders that are due on the Dock, and can mark one complete when you click it.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Sarvkrit shows your most recent photo on the Dock. It only looks after you allow it.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Sarvkrit uses your location for the weather widget, and only if you ask it to. A city you type needs no location.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Sarvkrit asks Mail how many unread messages you have, and only while the Mail widget is on the Dock. It does not launch Mail.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Sarvkrit needs the microphone to record narration over your screen recording. The audio is written to your Mac and never sent anywhere.</string>
+	<string>Sarvkrit needs the microphone to record narration over a screen recording, and to record a voice memo from the Dock. The audio is written to your Mac and never sent anywhere.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Sarvkrit works out captions for your recordings on this Mac. macOS asks because it gates the recognition API, not because anything is uploaded — nothing leaves your machine.</string>
 	<key>NSSupportsAutomaticTermination</key>

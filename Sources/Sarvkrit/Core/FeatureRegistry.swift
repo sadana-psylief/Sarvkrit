@@ -27,6 +27,7 @@ enum FeatureRegistry {
             PrivacyGuardFeature(),
             DisplaysFeature(),
             NotchFeature(),
+            DockFeature(),
             KeepAwakeFeature(),
             WaterReminderFeature(),
             SystemMonitorFeature(),

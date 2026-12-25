@@ -26,5 +26,14 @@
 	<true/>
 	<key>com.apple.security.device.audio-input</key>
 	<true/>
+
+	<!-- The Dock's calendar, reminders, photo and weather widgets, for the same reason. Added from
+	     Apple's documentation, and not yet tried in a signed build. -->
+	<key>com.apple.security.personal-information.calendars</key>
+	<true/>
+	<key>com.apple.security.personal-information.location</key>
+	<true/>
+	<key>com.apple.security.personal-information.photos-library</key>
+	<true/>
 </dict>
 </plist>
