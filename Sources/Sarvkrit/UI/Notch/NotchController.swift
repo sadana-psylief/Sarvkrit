@@ -1,0 +1,199 @@
+import AppKit
+import Combine
+import SwiftUI
+
+/// Runs the notch: gathers what is live, asks `NotchPriority` what to show, and keeps one window per
+/// display showing it.
+///
+/// With nothing live there are no windows and no timers, so an idle notch costs nothing.
+@MainActor
+final class NotchController {
+    static let shared = NotchController()
+
+    /// How long the pointer must rest there first. Long enough that reaching for a menu does not set
+    /// it off.
+    private static let hoverDelay: TimeInterval = 0.25
+    private static let messageDuration: TimeInterval = 1.8
+
+    private var notch: NotchFeature?
+    private var keepAwake: KeepAwakeFeature?
+    private var subscriptions: Set<AnyCancellable> = []
+
+    private var recording: NotchPriority.Recording?
+    private var message: NotchPriority.Message?
+    private var messageTimeout: DispatchWorkItem?
+    /// The display a message, or a new recording's controls, open on. Only one, because the same
+    /// words arriving on three screens at once is three interruptions.
+    private var focusedDisplay: CGDirectDisplayID?
+    private var hoveredDisplay: CGDirectDisplayID?
+    private var hoverTimer: DispatchWorkItem?
+
+    private var panels: [CGDirectDisplayID: NotchPanel] = [:]
+
+    func start(notch: NotchFeature, keepAwake: KeepAwakeFeature) {
+        self.notch = notch
+        self.keepAwake = keepAwake
+        subscriptions = []
+
+        // `@Published` announces a change before making it, hence the hop: everything here re-reads
+        // the source rather than trusting the value it was handed.
+        let main = DispatchQueue.main
+        notch.$isActive.removeDuplicates().receive(on: main)
+            .sink { [weak self] _ in self?.activeChanged() }.store(in: &subscriptions)
+        keepAwake.$isRunning.removeDuplicates().receive(on: main)
+            .sink { [weak self] _ in self?.refresh() }.store(in: &subscriptions)
+        keepAwake.$expiresAt.removeDuplicates().receive(on: main)
+            .sink { [weak self] _ in self?.refresh() }.store(in: &subscriptions)
+
+        // The model ticks four times a second. Only what changes the picture gets past here.
+        let model = RecordingHUDController.shared.model
+        model.objectWillChange.receive(on: main)
+            .map { [weak model] in model.flatMap(Self.recording(from:)) }
+            .removeDuplicates()
+            .sink { [weak self] in self?.recordingChanged(to: $0) }.store(in: &subscriptions)
+
+        NotificationCenter.default
+            .publisher(for: NSApplication.didChangeScreenParametersNotification).receive(on: main)
+            .sink { [weak self] _ in self?.displaysChanged() }.store(in: &subscriptions)
+    }
+
+    /// Shows a short message. False when the notch is off, so the caller can show it another way.
+    func show(_ text: String, symbolName: String) -> Bool {
+        guard notch?.isActive == true, let display = Self.displayUnderPointer() else { return false }
+        message = NotchPriority.Message(text: text, symbolName: symbolName)
+        focusedDisplay = display
+
+        // Re-arm rather than queue, as the toast does: the newest message is the one that matters.
+        messageTimeout?.cancel()
+        let timeout = DispatchWorkItem { [weak self] in
+            self?.message = nil
+            self?.refresh()
+        }
+        messageTimeout = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.messageDuration, execute: timeout)
+        refresh()
+        return true
+    }
+
+    func turnOffKeepAwake() {
+        guard let keepAwake else { return }
+        AppState.shared.setEnabled(keepAwake, false)
+    }
+
+    // MARK: What changed
+
+    private static func recording(from model: RecordingHUDModel) -> NotchPriority.Recording? {
+        guard model.isRecording else { return nil }
+        return NotchPriority.Recording(isPaused: model.isPaused, hasDroppedFrames: model.dropped > 0,
+                                       isFresh: model.sinceWake < HUDDimming.wakeSeconds)
+    }
+
+    private func recordingChanged(to new: NotchPriority.Recording?) {
+        if recording == nil, new != nil { focusedDisplay = Self.displayUnderPointer() }
+        recording = new
+        refresh()
+    }
+
+    private func activeChanged() {
+        RecordingHUDController.shared.isShownInNotch = notch?.isActive == true
+        refresh()
+    }
+
+    private func displaysChanged() {
+        // Rebuilt rather than moved: a display that comes back can have a different notch, scale
+        // and menu bar height.
+        panels.values.forEach { $0.orderOut(nil) }
+        panels = [:]
+        endHover()
+        refresh()
+    }
+
+    // MARK: Hover
+
+    private func pointer(isInside: Bool, display: CGDirectDisplayID) {
+        if !isInside {
+            guard hoveredDisplay == display || hoverTimer != nil else { return }
+            endHover()
+            refresh()
+            return
+        }
+        guard hoveredDisplay != display else { return }
+        hoverTimer?.cancel()
+        let timer = DispatchWorkItem { [weak self] in
+            self?.hoverTimer = nil
+            self?.hoveredDisplay = display
+            self?.refresh()
+        }
+        hoverTimer = timer
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.hoverDelay, execute: timer)
+    }
+
+    private func endHover() {
+        hoverTimer?.cancel()
+        hoverTimer = nil
+        hoveredDisplay = nil
+    }
+
+    // MARK: Drawing
+
+    private func situation(on display: CGDirectDisplayID) -> NotchPriority.Situation {
+        let isFocused = display == focusedDisplay
+        var recording = recording
+        if !isFocused { recording?.isFresh = false }
+        return NotchPriority.Situation(
+            recording: recording, keepAwake: keepAwakeSituation(),
+            message: isFocused ? message : nil, isHovered: display == hoveredDisplay)
+    }
+
+    private func keepAwakeSituation() -> NotchPriority.KeepAwake? {
+        guard let keepAwake, keepAwake.isRunning else { return nil }
+        guard let end = keepAwake.expiresAt, let total = keepAwake.duration.seconds else {
+            return NotchPriority.KeepAwake(countdown: nil)
+        }
+        return NotchPriority.KeepAwake(countdown: .init(endsAt: end, total: total))
+    }
+
+    private func refresh() {
+        guard notch?.isActive == true else {
+            panels.values.forEach { $0.orderOut(nil) }
+            panels = [:]
+            return
+        }
+        for screen in NSScreen.screens {
+            guard let display = screen.notchDisplayID else { continue }
+            let situation = situation(on: display)
+            let presentation = NotchPriority.presentation(for: situation)
+            let geometry = screen.notchGeometry
+
+            // With no line to aim at, a display without a notch has nothing to point to either, and
+            // an invisible strip there would only swallow clicks.
+            let needsPanel = presentation != .nothing
+                || (geometry.hasNotch && NotchPriority.respondsToHover(situation))
+            guard needsPanel else {
+                panels.removeValue(forKey: display)?.close(animated: true)
+                continue
+            }
+            let panel = panels[display] ?? NotchPanel(geometry: geometry) { [weak self] isInside in
+                self?.pointer(isInside: isInside, display: display)
+            }
+            panels[display] = panel
+            panel.show(presentation, overFullScreen: NotchPriority.appearsOverFullScreen(situation),
+                       respondsToHover: NotchPriority.respondsToHover(situation))
+        }
+    }
+
+    private static func displayUnderPointer() -> CGDirectDisplayID? {
+        (ScreenPlacement.screenUnderPointer() ?? NSScreen.main)?.notchDisplayID
+    }
+}
+
+private extension NSScreen {
+    var notchDisplayID: CGDirectDisplayID? {
+        deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+    }
+
+    var notchGeometry: NotchGeometry {
+        NotchGeometry(frame: frame, safeAreaTop: safeAreaInsets.top, left: auxiliaryTopLeftArea,
+                      right: auxiliaryTopRightArea, menuBarHeight: frame.maxY - visibleFrame.maxY)
+    }
+}

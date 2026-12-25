@@ -12,9 +12,9 @@ final class RecordingHUDController {
 
     private var panel: FloatingPanel?
     private var timer: Timer?
-    private let model = RecordingHUDModel()
+    let model = RecordingHUDModel()
 
-    var isShowing: Bool { panel != nil }
+    var isShowing: Bool { model.isRecording }
 
     var onStop: (() -> Void)?
     var onPauseResume: (() -> Void)?
@@ -27,35 +27,9 @@ final class RecordingHUDController {
 
         model.sinceWake = 0
         model.isHovered = false
-
-        let frame = ScreenPlacement.screenUnderPointer()?.visibleFrame ?? .zero
-        let panel = FloatingPanel(
-            contentRect: NSRect(x: frame.midX - 150, y: frame.minY + 40,
-                                width: 300, height: 44),
-            style: .init(level: .modalPanel, acceptsKey: true, clickThrough: false,
-                         joinsAllSpaces: true, hasShadow: true))
-        panel.contentView = NSHostingView(rootView: RecordingHUDView(
-            model: model,
-            onStop: { [weak self] in self?.onStop?() },
-            onPauseResume: { [weak self] in
-                self?.model.isPaused.toggle()
-                self?.onPauseResume?()
-            },
-            onDiscard: { [weak self] in self?.onDiscard?() }))
-        // Sized to its contents rather than to a number picked in advance, and re-centred after,
-        // so the pill is as wide as what is in it and no wider.
-        if let fitting = panel.contentView?.fittingSize {
-            panel.setContentSize(fitting)
-            panel.setFrameOrigin(NSPoint(x: frame.midX - fitting.width / 2,
-                                         y: frame.minY + 40))
-        }
-        // **Without this the pill never wakes.** `mouseMoved` is not delivered unless the window
-        // asks for it, and SwiftUI's `.onHover` is built on it — the same default that once left
-        // the capture overlay with no crosshair. The panel stays non-activating, so hovering it
-        // cannot take focus from the app being recorded.
-        panel.acceptsMouseMovedEvents = true
-        panel.orderFrontRegardless()
-        self.panel = panel
+        model.isPaused = false
+        model.isRecording = true
+        placeControls()
 
         // Built once and updated through the model, not rebuilt per tick: rebuilding the hosting
         // view every second destroys any mouse-down in progress on its own buttons.
@@ -69,11 +43,59 @@ final class RecordingHUDController {
         if let timer { RunLoop.main.add(timer, forMode: .common) }
     }
 
+    /// Whether the notch is showing the recording, in which case the pill stays away. Two sets of
+    /// the same buttons would only raise the question of which one is real.
+    var isShownInNotch = false {
+        didSet { if isShownInNotch != oldValue { placeControls() } }
+    }
+
+    /// Puts the pill up, or takes it down, to match where the controls belong. Called when that
+    /// changes part way through a recording too, so switching the notch off never strands one with
+    /// no way to stop it.
+    private func placeControls() {
+        panel?.orderOut(nil)
+        panel = nil
+        guard model.isRecording, !isShownInNotch else { return }
+
+        let frame = ScreenPlacement.screenUnderPointer()?.visibleFrame ?? .zero
+        let panel = FloatingPanel(
+            contentRect: NSRect(x: frame.midX - 150, y: frame.minY + 40,
+                                width: 300, height: 44),
+            style: .init(level: .modalPanel, acceptsKey: true, clickThrough: false,
+                         joinsAllSpaces: true, hasShadow: true))
+        let host = NSHostingView(rootView: RecordingHUDView(
+            model: model,
+            onStop: { [weak self] in self?.stop() },
+            onPauseResume: { [weak self] in self?.pauseOrResume() },
+            onDiscard: { [weak self] in self?.discard() }))
+        panel.contentView = host
+        // Sized to its contents rather than to a number picked in advance, and re-centred after,
+        // so the pill is as wide as what is in it and no wider.
+        let fitting = host.fittingSize
+        panel.setContentSize(fitting)
+        panel.setFrameOrigin(NSPoint(x: frame.midX - fitting.width / 2, y: frame.minY + 40))
+        // **Without this the pill never wakes.** `mouseMoved` is not delivered unless the window
+        // asks for it, and SwiftUI's `.onHover` is built on it — the same default that once left
+        // the capture overlay with no crosshair. The panel stays non-activating, so hovering it
+        // cannot take focus from the app being recorded.
+        panel.acceptsMouseMovedEvents = true
+        panel.orderFrontRegardless()
+        self.panel = panel
+    }
+
+    // The buttons, wherever they are drawn.
+    func stop() { onStop?() }
+    func discard() { onDiscard?() }
+    func pauseOrResume() {
+        model.isPaused.toggle()
+        onPauseResume?()
+    }
+
     func dismiss() {
         timer?.invalidate()
         timer = nil
-        panel?.orderOut(nil)
-        panel = nil
+        model.isRecording = false
+        placeControls()
     }
 }
 
@@ -81,6 +103,7 @@ final class RecordingHUDController {
 final class RecordingHUDModel: ObservableObject {
     @Published var elapsed: TimeInterval = 0
     @Published var dropped = 0
+    @Published var isRecording = false
     @Published var isPaused = false
     /// Seconds since the pill last had a reason to be at full strength.
     @Published var sinceWake: TimeInterval = 0
@@ -89,6 +112,11 @@ final class RecordingHUDModel: ObservableObject {
     var opacity: Double {
         HUDDimming.opacity(sinceWake: sinceWake, isHovered: isHovered,
                            isPaused: isPaused, isWarning: dropped > 0)
+    }
+
+    static func clock(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds))
+        return String(format: "%02d:%02d", total / 60, total % 60)
     }
 }
 
@@ -125,7 +153,7 @@ private struct RecordingHUDView: View {
                 .frame(width: 8, height: 8)
 
             // Recorded time, not wall-clock: a paused recording must not look like it is running.
-            Text(Self.clock(model.elapsed))
+            Text(RecordingHUDModel.clock(model.elapsed))
                 .font(.system(size: Theme.Typography.metric, weight: .medium,
                               design: .monospaced))
                 .monospacedDigit()
@@ -176,10 +204,5 @@ private struct RecordingHUDView: View {
             model.isHovered = hovering
             if hovering { model.sinceWake = 0 }
         }
-    }
-
-    static func clock(_ seconds: TimeInterval) -> String {
-        let total = max(0, Int(seconds))
-        return String(format: "%02d:%02d", total / 60, total % 60)
     }
 }

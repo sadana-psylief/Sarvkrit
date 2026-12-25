@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         wireCutPasteToasts()
         wireScreenshots()
         wireRecording()
+        wireNotch()
         wirePinToScreen()
         // Installed unconditionally, before anything can put a window on screen. This is the one
         // shortcut that must never be missing when it is needed.
@@ -334,6 +335,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         clipboard.showPicker = {
             MainActor.assumeIsolated { ClipboardPickerController.shared.show() }
         }
+    }
+
+    private func wireNotch() {
+        let features = AppState.shared.features
+        guard let notch = features.compactMap({ $0 as? NotchFeature }).first,
+              let keepAwake = features.compactMap({ $0 as? KeepAwakeFeature }).first else { return }
+        NotchController.shared.start(notch: notch, keepAwake: keepAwake)
     }
 
     /// Fullscreen capture, wired the same way — the feature knows nothing about toasts or windows.

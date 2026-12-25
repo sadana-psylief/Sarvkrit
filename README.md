@@ -398,6 +398,18 @@ at the same time that restores normal sleep **the moment Sarvkrit quits — incl
 so your Mac can't be left permanently awake in a bag. The one case that can't cover is restarting
 your Mac; if that happens, Sarvkrit tells you on next launch and offers to put it back.
 
+#### Notch
+
+A thin line around your Mac's notch while Sarvkrit is busy. **Red** while you record, and **orange**
+for the time left on Keep Awake, getting shorter as it runs out. Point at it to open it: pause, stop
+or discard a recording, or turn Keep Awake off. Short messages appear there too, instead of floating
+lower on the screen.
+
+When nothing is running, nothing is drawn. It opens downwards and is only ever as wide as the notch,
+so it never covers your menu bar icons. On a display without a notch, the line sits just under the
+menu bar. It never appears in your screenshots or recordings, and Keep Awake's line stays hidden in
+full screen. Off until you switch it on, and it needs no permissions.
+
 #### Water Reminder
 
 Keeps count of what you drink and reminds you when you fall behind. The reminders are paced toward a

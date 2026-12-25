@@ -32,6 +32,30 @@ enum Theme {
         /// Anything fully rounded: status pills, meter bars. Large rather than computed, because
         /// `RoundedRectangle` clamps to half the smaller side and a capsule is what that gives.
         static let pill: CGFloat = 999
+        /// The lower corners of the notch, and of the line around it.
+        static let rim: CGFloat = 11
+    }
+
+    /// The colours that mean something. Everything else stays with the system's own.
+    enum Palette {
+        /// Live, or chosen. Never a warning. For lines and fills, not for small text.
+        static let live = dynamic(light: 0xE58325, dark: 0xF8A347)
+        /// Recording, or a real problem.
+        static let alert = dynamic(light: 0xD93A2B, dark: 0xFF5A4F)
+        static let ink = dynamic(light: 0x2A2119, dark: 0xF3EBE0)
+        static let inkQuiet = dynamic(light: 0x7D6E5E, dark: 0xA89A89)
+
+        /// In code rather than in the asset catalogue, so light and dark sit side by side and a test
+        /// can check their contrast.
+        private static func dynamic(light: UInt32, dark: UInt32) -> Color {
+            Color(nsColor: NSColor(name: nil) { appearance in
+                let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                let hex = isDark ? dark : light
+                return NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255,
+                               green: CGFloat(hex >> 8 & 0xFF) / 255,
+                               blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+            })
+        }
     }
 
     /// The type scale.
@@ -125,6 +149,13 @@ enum Theme {
         /// enough apart to look like stepping. Everything else this token family covers moves a
         /// row height or a colour, where 0.15s is right.
         static let panelResizeDuration: TimeInterval = 0.25
+
+        /// The notch opening. A spring, because it starts from wherever a half-finished close left
+        /// it, and critically damped, because a bounce on something this small reads as a glitch.
+        static let rimOpen: Animation = .spring(response: 0.35, dampingFraction: 1)
+        /// Quicker than opening: by now the user has finished with it.
+        static let rimCloseDuration: TimeInterval = 0.22
+        static let rimClose: Animation = .easeOut(duration: rimCloseDuration)
 
         /// Pure, so the Reduce Motion contract is unit-testable rather than only observable by eye.
         static func resolved(reduceMotion: Bool) -> Animation? {

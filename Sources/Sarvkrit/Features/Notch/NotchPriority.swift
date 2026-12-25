@@ -1,0 +1,119 @@
+import Foundation
+
+/// Decides what the notch shows. One thing at a time, so it never needs reading, only noticing.
+enum NotchPriority {
+
+    /// Everything that could want the notch, on one display, at one moment.
+    struct Situation: Equatable {
+        var recording: Recording?
+        var keepAwake: KeepAwake?
+        var message: Message?
+        /// The pointer has rested on it long enough to mean it.
+        var isHovered = false
+    }
+
+    struct Recording: Equatable {
+        var isPaused = false
+        var hasDroppedFrames = false
+        /// Just started. The controls show themselves once, so it is clear where they went.
+        var isFresh = false
+    }
+
+    struct KeepAwake: Equatable {
+        /// Nil when it runs until it is switched off, which leaves nothing to count down.
+        var countdown: Countdown?
+    }
+
+    struct Countdown: Equatable {
+        var endsAt: Date
+        var total: TimeInterval
+
+        /// How much is left, from 1 down to 0.
+        func fraction(at now: Date) -> Double {
+            guard total > 0 else { return 0 }
+            return min(1, max(0, endsAt.timeIntervalSince(now) / total))
+        }
+
+        /// How often the line needs redrawing to look continuous: once for each half point it moves,
+        /// and never more than once a second.
+        func tick(along length: Double) -> TimeInterval {
+            max(1, total / max(1, length * 2))
+        }
+    }
+
+    struct Message: Equatable {
+        var text: String
+        var symbolName: String
+    }
+
+    /// The line around the notch.
+    enum Line: Equatable {
+        case recording(isPaused: Bool)
+        case countdown(Countdown)
+    }
+
+    /// What the opened part says.
+    enum Ledge: Equatable {
+        case recording
+        case keepAwake(Countdown?)
+        case message(Message)
+
+        /// A message is only for reading, so clicks go through it to the window underneath.
+        var takesClicks: Bool {
+            if case .message = self { return false }
+            return true
+        }
+    }
+
+    struct Presentation: Equatable {
+        var line: Line?
+        var ledge: Ledge?
+
+        static let nothing = Presentation()
+    }
+
+    static func presentation(for situation: Situation) -> Presentation {
+        Presentation(line: line(for: situation), ledge: ledge(for: situation))
+    }
+
+    private static func line(for situation: Situation) -> Line? {
+        if let recording = situation.recording { return .recording(isPaused: recording.isPaused) }
+        return situation.keepAwake?.countdown.map(Line.countdown)
+    }
+
+    private static func ledge(for situation: Situation) -> Ledge? {
+        // Hovering wins over a message: the pointer is probably on its way to Stop, and a message
+        // sliding in front of it would take the click.
+        if situation.isHovered, let live = live(in: situation) { return live }
+        if let message = situation.message { return .message(message) }
+        guard let recording = situation.recording else { return nil }
+        // The same three reasons the recording pill comes back to full strength in `HUDDimming`.
+        return recording.isFresh || recording.isPaused || recording.hasDroppedFrames ? .recording : nil
+    }
+
+    private static func live(in situation: Situation) -> Ledge? {
+        if situation.recording != nil { return .recording }
+        return situation.keepAwake.map { .keepAwake($0.countdown) }
+    }
+
+    /// Whether there is anything to find by pointing at the notch, even with no line drawn.
+    static func respondsToHover(_ situation: Situation) -> Bool {
+        live(in: situation) != nil
+    }
+
+    /// Whether it may appear over a full-screen app.
+    ///
+    /// Keep Awake may not: somebody watching a film asked for the whole screen. A recording and a
+    /// message both belong to something the user is doing right now.
+    static func appearsOverFullScreen(_ situation: Situation) -> Bool {
+        situation.recording != nil || situation.message != nil
+    }
+
+    static func timeLeft(_ seconds: TimeInterval) -> String {
+        let minutes = Int((max(0, seconds) / 60).rounded(.up))
+        if minutes < 1 { return "Ending now" }
+        if minutes < 60 { return "\(minutes) min left" }
+        let rest = minutes % 60
+        return rest == 0 ? "\(minutes / 60) h left" : "\(minutes / 60) h \(rest) min left"
+    }
+}
