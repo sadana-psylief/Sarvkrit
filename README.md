@@ -621,6 +621,32 @@ needs three modifiers.
 
 ---
 
+## Shortcuts and Spotlight
+
+Sarvkrit's actions are in the **Shortcuts** app, under Sarvkrit, so you can build them into shortcuts
+of your own or run them from Spotlight.
+
+| Action | What it does | Gives back |
+| --- | --- | --- |
+| **Turn Sarvkrit Feature On or Off** | Turns any feature on, off, or the other way | Whether it's on |
+| **Check Sarvkrit Feature** | Looks without changing anything | Whether it's on |
+| **Keep Mac Awake** | Turns Keep Awake on, for the time you choose, starting now | |
+| **Log Water** | Adds a drink. No amount means one glass | Today's total, in ml |
+| **Mute Microphone** | Mutes, unmutes or toggles | Whether it's muted |
+| **Set Audio Output** | Chooses where the Mac plays sound | |
+| **Take Screenshot** | Starts a capture and doesn't wait for it to finish | |
+| **Open Quick Link** | Opens an issue or pull request by its number | |
+| **Open Path** | Opens a file or folder from a full or partial path | |
+
+- **A failed action says so**, and stops the shortcut, rather than passing for success.
+- **An action doesn't turn its feature on for you.** Mute Microphone, Set Audio Output, Take Screenshot,
+  Open Quick Link and Open Path need theirs switched on first. Log Water works with the reminders off.
+- **Nothing here asks for your password**, since a shortcut can run with nobody at the Mac. Keep Awake
+  is refused while it's set to keep going with the lid closed.
+- Setting a fan speed isn't offered.
+
+---
+
 ## Moving your setup
 
 **General → Settings → Settings Backup** writes your switches, shortcuts, options, file rules,
