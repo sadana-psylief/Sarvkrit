@@ -107,7 +107,7 @@ final class AllInOneController: NSObject {
                          // transparent rectangle around them.
                          hasShadow: false))
 
-        panel.contentView = NSHostingView(rootView: content.padding(inset))
+        panel.host(content.padding(inset))
         if overFrozenScreen {
             // Ordered in without taking focus, so the overlay below keeps the keyboard.
             panel.orderFrontRegardless()

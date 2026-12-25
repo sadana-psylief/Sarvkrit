@@ -29,9 +29,7 @@ final class ToastPresenter {
         let panel = self.panel ?? makePanel()
         self.panel = panel
 
-        panel.contentView = NSHostingView(rootView: ToastView(message: message, symbolName: symbolName))
-        panel.layoutIfNeeded()
-        panel.setContentSize(panel.contentView?.fittingSize ?? CGSize(width: 220, height: 44))
+        panel.setContentSize(panel.host(ToastView(message: message, symbolName: symbolName)))
         position(panel)
         panel.orderFrontRegardless()
 
@@ -81,18 +79,19 @@ private struct ToastView: View {
     let symbolName: String
 
     var body: some View {
-        HStack(spacing: Theme.Space.sm) {
-            Image(systemName: symbolName)
-                .font(.system(size: Theme.Typography.title, weight: .medium))
-                .foregroundStyle(Color.accentColor)
-            Text(message)
-                .font(.system(size: Theme.Typography.title, weight: .medium))
-                .fixedSize()
+        CaptureChrome.Bar(radius: Theme.Radius.pill, castsShadow: false) {
+            HStack(spacing: Theme.Space.sm) {
+                Image(systemName: symbolName)
+                    .font(.system(size: Theme.Typography.title, weight: .medium))
+                    .foregroundStyle(Theme.Palette.live)
+                Text(message)
+                    .font(.system(size: Theme.Typography.title, weight: .medium))
+                    .foregroundStyle(Theme.Palette.ink)
+                    .fixedSize()
+            }
+            .padding(.horizontal, Theme.Space.lg)
+            .padding(.vertical, Theme.Space.md)
         }
-        .padding(.horizontal, Theme.Space.lg)
-        .padding(.vertical, Theme.Space.md)
-        .background(.regularMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(.separator.opacity(0.5), lineWidth: 0.5))
         .accessibilityHidden(true)
     }
 }

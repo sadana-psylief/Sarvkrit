@@ -34,7 +34,7 @@ struct StudioEditorView: View {
             TimelineHost(model: model, onScrub: onScrub)
                 .frame(height: TimelineLayout.preferredHeight(rowCount: model.timelineRowCount))
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Theme.Palette.paper)
         .sheet(isPresented: $model.isShowingShortcuts) {
             StudioShortcutsSheet { model.isShowingShortcuts = false }
         }
@@ -65,7 +65,7 @@ struct StudioEditorView: View {
         }
         .padding(.horizontal, Theme.Space.lg)
         .padding(.vertical, Theme.Space.sm)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(Theme.Palette.paper)
     }
 
     private var titleBar: some View {
@@ -104,9 +104,9 @@ struct StudioEditorView: View {
                             RoundedRectangle(cornerRadius: Theme.Metrics.tabRadius,
                                              style: .continuous)
                                 .fill(model.inspector == tab
-                                      ? Color.accentColor.opacity(0.15) : .clear)
+                                      ? Theme.Palette.live.opacity(0.15) : .clear)
                         }
-                        .foregroundStyle(model.inspector == tab ? Color.accentColor : .secondary)
+                        .foregroundStyle(model.inspector == tab ? Theme.Palette.live : .secondary)
                 }
                 .buttonStyle(.plain)
                 .clickableCursor()

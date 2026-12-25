@@ -72,7 +72,7 @@ struct CanvasInspector: View {
                         .overlay {
                             RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                                 .strokeBorder(isSelected(entry.id)
-                                              ? Color.accentColor : .clear, lineWidth: 2)
+                                              ? Theme.Palette.live : .clear, lineWidth: 2)
                         }
                 }
                 .buttonStyle(.plain)
@@ -234,7 +234,7 @@ struct MaskInspector: View {
                 if let caveat = mask.mode.caveat {
                     Label(caveat, systemImage: "exclamationmark.triangle")
                         .font(.system(size: Theme.Typography.caption))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.Palette.alert)
                 }
 
                 HStack {
@@ -249,7 +249,7 @@ struct MaskInspector: View {
             }
             .padding(.vertical, Theme.Space.xs)
             .background(mask.id == model.selectedMask
-                        ? Color.accentColor.opacity(0.08) : .clear)
+                        ? Theme.Palette.live.opacity(0.08) : .clear)
             // Selecting here puts the handles on the canvas, so the two views agree about which
             // mask is being worked on.
             .onTapGesture { model.selectedMask = mask.id }
@@ -603,7 +603,7 @@ struct CornerGrid: View {
                         Button { selection = corner } label: {
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
                                 .fill(selection == corner
-                                      ? Color.accentColor.opacity(0.7)
+                                      ? Theme.Palette.live.opacity(0.7)
                                       : Color(nsColor: .quaternaryLabelColor).opacity(0.5))
                                 .frame(width: 26, height: 20)
                         }
@@ -723,7 +723,7 @@ struct CaptionsInspector: View {
         if let problem {
             Label(problem, systemImage: "exclamationmark.triangle")
                 .font(.system(size: Theme.Typography.caption))
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.Palette.alert)
         }
     }
 

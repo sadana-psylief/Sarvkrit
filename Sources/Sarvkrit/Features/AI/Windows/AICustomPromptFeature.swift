@@ -171,7 +171,7 @@ struct AICustomPromptView: View {
             Divider()
 
             if let error = model.error {
-                Text(error).foregroundStyle(.orange)
+                Text(error).foregroundStyle(Theme.Palette.alert)
             } else if let result = model.result {
                 AIAnswerView(text: result)
             } else {

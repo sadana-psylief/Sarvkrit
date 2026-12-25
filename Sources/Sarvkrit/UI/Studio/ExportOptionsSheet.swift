@@ -71,7 +71,7 @@ struct ExportOptionsSheet: View {
                         // Said, because the number in the menu is not the number the picture gets.
                         Text(note)
                             .font(.system(size: Theme.Typography.caption))
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.Palette.alert)
                     }
                 }
                 Spacer()
@@ -94,7 +94,7 @@ struct ExportOptionsSheet: View {
             HStack(spacing: Theme.Space.md) {
                 Image(systemName: presetID == preset.id
                       ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(presetID == preset.id ? Color.accentColor : .secondary)
+                    .foregroundStyle(presetID == preset.id ? Theme.Palette.live : .secondary)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(preset.name).font(.system(size: Theme.Typography.body))
                     Text(preset.purpose)
@@ -118,7 +118,7 @@ struct ExportOptionsSheet: View {
             } label: {
                 HStack(spacing: Theme.Space.md) {
                     Image(systemName: presetID == nil ? "largecircle.fill.circle" : "circle")
-                        .foregroundStyle(presetID == nil ? Color.accentColor : .secondary)
+                        .foregroundStyle(presetID == nil ? Theme.Palette.live : .secondary)
                     Text("Custom").font(.system(size: Theme.Typography.body))
                     Spacer()
                 }
@@ -156,7 +156,7 @@ struct ExportOptionsSheet: View {
                 Label(codec.caveat ?? "Plays everywhere.", systemImage: codec.caveat == nil
                       ? "checkmark.circle" : "exclamationmark.triangle")
                     .font(.system(size: Theme.Typography.caption))
-                    .foregroundStyle(codec.caveat == nil ? Color.secondary : Color.orange)
+                    .foregroundStyle(codec.caveat == nil ? Color.secondary : Theme.Palette.alert)
             }
             .disabled(presetID != nil)
             .padding(.leading, Theme.Space.xl)

@@ -50,8 +50,7 @@ final class ClipboardPickerController: NSObject, NSWindowDelegate {
         // re-evaluate, so a panel built once kept showing the history as it was at first open —
         // which is why quitting and relaunching "fixed" it. Rebuilding also clears last time's
         // search text and selection, which should not persist between openings anyway.
-        panel.contentView = NSHostingView(
-            rootView: ClipboardPickerView(
+        panel.host(ClipboardPickerView(
                 feature: feature,
                 store: feature.store,
                 onContentHeightChange: { [weak self] height in self?.resize(to: height) },

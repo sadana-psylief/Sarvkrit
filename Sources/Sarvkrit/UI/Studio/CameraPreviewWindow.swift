@@ -52,7 +52,7 @@ final class CameraPreviewWindowController {
             contentRect: NSRect(origin: origin, size: size),
             style: .init(level: .modalPanel, acceptsKey: false, clickThrough: false,
                          joinsAllSpaces: true, hasShadow: false))
-        panel.contentView = NSHostingView(rootView: CameraPreviewWindowView(
+        panel.host(CameraPreviewWindowView(
             layer: layer, settings: settings, side: side,
             onHide: { [weak self] in self?.dismiss() }))
         panel.orderFrontRegardless()

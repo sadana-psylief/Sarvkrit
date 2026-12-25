@@ -129,7 +129,7 @@ struct BackgroundInspector: View {
             }
             .buttonStyle(.plain)
             .font(.caption)
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(Theme.Palette.live)
             .clickableCursor()
         }
     }
@@ -226,7 +226,7 @@ struct BackgroundInspector: View {
                         // is one you cannot pick.
                         .overlay(Circle().strokeBorder(Color.primary.opacity(0.18), lineWidth: 1))
                         .overlay(Circle()
-                            .strokeBorder(isSolidSelected(colour) ? Color.accentColor : .clear,
+                            .strokeBorder(isSolidSelected(colour) ? Theme.Palette.live : .clear,
                                           lineWidth: 2)
                             .padding(-3))
                 }
@@ -453,7 +453,7 @@ struct BackgroundInspector: View {
                         Button { update { $0.alignment = alignment } } label: {
                             RoundedRectangle(cornerRadius: 3, style: .continuous)
                                 .fill(style.alignment == alignment
-                                      ? Color.accentColor
+                                      ? Theme.Palette.live
                                       : Color(nsColor: .unemphasizedSelectedContentBackgroundColor))
                                 .frame(width: 20, height: 16)
                         }
@@ -566,7 +566,7 @@ struct SwatchChrome: ViewModifier {
         content
             .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 2))
+                .strokeBorder(isSelected ? Theme.Palette.live : .clear, lineWidth: 2))
     }
 }
 

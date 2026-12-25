@@ -39,7 +39,7 @@ final class PreRecordBarController {
             // Key, so Escape works without clicking first.
             style: .init(level: .modalPanel, acceptsKey: true, clickThrough: false,
                          joinsAllSpaces: true, hasShadow: true))
-        panel.contentView = NSHostingView(rootView: PreRecordBarView(
+        let fitting = panel.host(PreRecordBarView(
             model: model,
             onRecord: { [weak self] in
                 guard let self, let setup = self.model.setup else { return }
@@ -50,11 +50,8 @@ final class PreRecordBarController {
         // Sized to its contents rather than to a number picked in advance. The rounded corners
         // would otherwise be clipped by a panel still the shape of the old slab, and the row's
         // width now depends on how long the device names are.
-        if let fitting = panel.contentView?.fittingSize {
-            panel.setContentSize(fitting)
-            panel.setFrameOrigin(NSPoint(x: frame.midX - fitting.width / 2,
-                                         y: frame.minY + 80))
-        }
+        panel.setContentSize(fitting)
+        panel.setFrameOrigin(NSPoint(x: frame.midX - fitting.width / 2, y: frame.minY + 80))
         panel.orderFrontRegardless()
         panel.makeKey()
         self.panel = panel
@@ -138,6 +135,11 @@ private struct PreRecordBarView: View {
     private var setup: RecordingSetup? { model.setup }
 
     var body: some View {
+        CaptureChrome.Bar(castsShadow: false) { controls }
+            .onExitCommand(perform: onCancel)
+    }
+
+    private var controls: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             HStack(spacing: Theme.Space.md) {
                 source
@@ -162,14 +164,7 @@ private struct PreRecordBarView: View {
         }
         .padding(.horizontal, Theme.Space.lg)
         .padding(.vertical, Theme.Space.md)
-        // Shaped the way the app's own toast is shaped. This used to end in a bare
-        // `.background(.regularMaterial)` with no shape, which on a borderless
-        // clear-backgrounded panel fills a hard-edged rectangle.
-        .background(.regularMaterial,
-                    in: RoundedRectangle(cornerRadius: Theme.Radius.card + 6, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card + 6, style: .continuous)
-            .strokeBorder(.separator.opacity(0.5), lineWidth: 0.5))
-        .onExitCommand(perform: onCancel)
+        .foregroundStyle(Theme.Palette.ink)
     }
 
     /// Icons rather than words, with the words in the tooltips: three segments carrying "Display",
@@ -285,7 +280,7 @@ private struct PreRecordBarView: View {
         HStack(spacing: 4) {
             Text(text)
                 .font(.system(size: Theme.Typography.caption))
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.Palette.alert)
             Button("Open Settings") {
                 NSWorkspace.shared.open(requirement.settingsURL)
             }

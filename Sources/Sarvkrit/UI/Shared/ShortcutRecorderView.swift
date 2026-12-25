@@ -77,7 +77,7 @@ struct ShortcutRecorderView<Owner: ShortcutOwner>: View {
     }
 
     private var foreground: Color {
-        if isRecording { return .accentColor }
+        if isRecording { return Theme.Palette.live }
         return current == nil ? .secondary : .primary
     }
 

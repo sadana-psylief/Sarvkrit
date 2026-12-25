@@ -54,12 +54,7 @@ struct ClipboardPickerView: View {
             togglePin()
             return .handled
         }
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(.separator.opacity(0.6), lineWidth: 0.5)
-        )
+        .paperPanel()
         .onChange(of: results.count) { _, _ in reportHeight() }
         .onAppear {
             query = ""
@@ -183,7 +178,7 @@ private struct ClipboardRow: View {
                 Text(highlighted)
                     .font(.system(size: Theme.Typography.body))
                     .lineLimit(1)
-                    .foregroundStyle(item.isResolvable() ? Color.primary : Color.secondary)
+                    .opacity(item.isResolvable() ? 1 : 0.6)
                     .strikethrough(!item.isResolvable())
 
                 // Only when there's something to say. An empty `Text` still lays out a line, which
@@ -207,8 +202,8 @@ private struct ClipboardRow: View {
         }
         .padding(.horizontal, Theme.Space.md)
         .frame(height: rowHeight)
-        .background(isSelected ? Color.accentColor : Color.clear)
-        .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .background(isSelected ? Theme.Palette.live : Color.clear)
+        .foregroundStyle(isSelected ? Theme.Palette.onLive : Theme.Palette.ink)
         .onHover { hovering in
             isHovering = hovering
             guard hovering else {

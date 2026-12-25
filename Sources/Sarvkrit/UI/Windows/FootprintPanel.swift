@@ -66,10 +66,10 @@ final class FootprintPanel {
 private struct FootprintView: View {
     var body: some View {
         RoundedRectangle(cornerRadius: Theme.Radius.module, style: .continuous)
-            .fill(Color.accentColor.opacity(0.18))
+            .fill(Theme.Palette.live.opacity(0.18))
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.Radius.module, style: .continuous)
-                    .strokeBorder(Color.accentColor.opacity(0.85), lineWidth: 2)
+                    .strokeBorder(Theme.Palette.live.opacity(0.85), lineWidth: 2)
             )
             .padding(2)
     }

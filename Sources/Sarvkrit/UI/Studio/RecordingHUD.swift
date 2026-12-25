@@ -63,24 +63,14 @@ final class RecordingHUDController {
                                 width: 300, height: 44),
             style: .init(level: .modalPanel, acceptsKey: true, clickThrough: false,
                          joinsAllSpaces: true, hasShadow: true))
-        let host = NSHostingView(rootView: RecordingHUDView(
+        // Sized to its contents rather than to a number picked in advance, and re-centred after,
+        // so the pill is as wide as what is in it and no wider.
+        let fitting = panel.host(RecordingHUDView(
             model: model,
             onStop: { [weak self] in self?.stop() },
             onPauseResume: { [weak self] in self?.pauseOrResume() },
             onDiscard: { [weak self] in self?.discard() }))
-        // **In a plain view, not as the window's content itself.** There, `NSHostingView` resizes
-        // the window on its own whenever it lays out (`updateAnimatedWindowSize`), and it took 19pt
-        // off this one just after it appeared, leaving the timer as "02…". `sizingOptions` does not
-        // turn that off.
-        let container = NSView()
-        container.addSubview(host)
-        panel.contentView = container
-        // Sized to its contents rather than to a number picked in advance, and re-centred after,
-        // so the pill is as wide as what is in it and no wider.
-        let fitting = host.fittingSize
         panel.setContentSize(fitting)
-        host.frame = container.bounds
-        host.autoresizingMask = [.width, .height]
         panel.setFrameOrigin(NSPoint(x: frame.midX - fitting.width / 2, y: frame.minY + 40))
         // **Without this the pill never wakes.** `mouseMoved` is not delivered unless the window
         // asks for it, and SwiftUI's `.onHover` is built on it — the same default that once left
@@ -155,9 +145,19 @@ private struct RecordingHUDView: View {
     let onDiscard: () -> Void
 
     var body: some View {
+        CaptureChrome.Bar(radius: Theme.Radius.pill, castsShadow: false) { controls }
+            .opacity(model.opacity)
+            .animation(.easeInOut(duration: 0.45), value: model.opacity)
+            .onHover { hovering in
+                model.isHovered = hovering
+                if hovering { model.sinceWake = 0 }
+            }
+    }
+
+    private var controls: some View {
         HStack(spacing: Theme.Space.md) {
             Circle()
-                .fill(model.isPaused ? Color.secondary : Color.red)
+                .fill(model.isPaused ? Theme.Palette.inkQuiet : Theme.Palette.alert)
                 .frame(width: 8, height: 8)
 
             // Recorded time, not wall-clock: a paused recording must not look like it is running.
@@ -171,7 +171,7 @@ private struct RecordingHUDView: View {
                 // this exists to prevent.
                 Text("\(model.dropped) dropped")
                     .font(.system(size: Theme.Typography.caption))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Palette.alert)
             }
 
             Button(action: onPauseResume) {
@@ -183,7 +183,7 @@ private struct RecordingHUDView: View {
             .accessibilityLabel(model.isPaused ? "Resume recording" : "Pause recording")
 
             Button(action: onStop) {
-                Image(systemName: "stop.fill").foregroundStyle(.red)
+                Image(systemName: "stop.fill").foregroundStyle(Theme.Palette.alert)
             }
             .buttonStyle(.plain)
             .clickableCursor()
@@ -200,17 +200,6 @@ private struct RecordingHUDView: View {
         }
         .padding(.horizontal, Theme.Space.lg)
         .padding(.vertical, Theme.Space.sm)
-        // Shaped the way the app's own toast is shaped. Both panels used to end in a bare
-        // `.background(.regularMaterial)` with no shape at all, which on a borderless
-        // clear-backgrounded panel fills a hard-edged rectangle — the "not really beautiful"
-        // report, in one missing argument.
-        .background(.regularMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(.separator.opacity(0.5), lineWidth: 0.5))
-        .opacity(model.opacity)
-        .animation(.easeInOut(duration: 0.45), value: model.opacity)
-        .onHover { hovering in
-            model.isHovered = hovering
-            if hovering { model.sinceWake = 0 }
-        }
+        .foregroundStyle(Theme.Palette.ink)
     }
 }

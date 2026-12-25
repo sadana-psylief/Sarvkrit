@@ -26,6 +26,8 @@ enum Theme {
         /// Matches the rounding of Tahoe's grouped form cards.
         static let card: CGFloat = 10
         static let module: CGFloat = 10
+        /// A window for reading that opens over other apps, such as the clipboard.
+        static let panel: CGFloat = 12
         /// Hover and selection fills behind something smaller than a card — a menu row, a tab.
         static let control: CGFloat = 6
         /// Anything fully rounded: status pills, meter bars. Large rather than computed, because
@@ -46,6 +48,8 @@ enum Theme {
         /// The brightness line. Cool, so it is never mistaken for the volume.
         static let daylight = Tone(light: 0x5B7FA6, dark: 0xDCEBFF).color
         static let ink = inkTone.color
+        /// Words on top of `live`. White on marigold is too faint to read.
+        static let onLive = Tone(light: 0x2A2119, dark: 0x2A2119).color
         static let inkQuiet = inkQuietTone.color
         /// What the menu panel is drawn on. Solid: it is for reading.
         static let paper = paperTone.color

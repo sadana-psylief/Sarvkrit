@@ -116,7 +116,7 @@ struct AIDetailView: View {
                         .onSubmit(turnOnIfReady)
                     if !address.isEmpty, AIRequests.chatEndpoint(from: address) == nil {
                         Text("This address can't be used. Use https, or http only for this Mac.")
-                            .font(.caption).foregroundStyle(.orange)
+                            .font(.caption).foregroundStyle(Theme.Palette.alert)
                     }
                 } header: {
                     Text("Web address")

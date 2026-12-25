@@ -74,7 +74,7 @@ struct ColourWell: View {
                             .overlay(
                                 Circle()
                                     .strokeBorder(model.colour == colour
-                                                  ? Color.accentColor : .clear, lineWidth: 2)
+                                                  ? Theme.Palette.live : .clear, lineWidth: 2)
                                     .padding(-3))
                     }
                     .buttonStyle(.plain)

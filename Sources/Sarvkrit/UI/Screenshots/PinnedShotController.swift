@@ -48,7 +48,7 @@ final class PinnedShotController: NSObject {
                          joinsAllSpaces: true, hasShadow: true, isResizable: true))
         let pin = Pin(panel: panel)
 
-        panel.contentView = NSHostingView(rootView: PinnedShotView(
+        panel.host(PinnedShotView(
             pin: pin,
             image: image,
             onOpacityChange: { value in

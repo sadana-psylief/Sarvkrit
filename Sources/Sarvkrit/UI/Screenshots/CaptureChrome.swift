@@ -41,23 +41,23 @@ enum CaptureChrome {
     }
 
     enum Colours {
-        /// Measured as #272727 at about 90% over a HUD blur — considerably more opaque than a
-        /// translucent panel looks like it should be. At 55% the bar washed out over bright
-        /// content and the labels stopped being readable.
-        static let surface = Color(red: 0.153, green: 0.153, blue: 0.153).opacity(0.9)
+        /// The app's own dark paper, considerably more opaque than a translucent panel looks like it
+        /// should be. At 55% the bar washed out over bright content and the labels stopped being
+        /// readable.
+        static let surface = Theme.Tone(light: 0x1D1916, dark: 0x1D1916).color.opacity(0.92)
         /// A light hairline just inside, and a dark one just outside. The outer ring is what
         /// separates the bar from a light wallpaper; without it the shape dissolves.
         static let borderInner = Color.white.opacity(0.08)
         static let borderOuter = Color.black.opacity(0.7)
 
-        /// Hover and selection share a fill — what marks the selection is the label going to full
-        /// white. Two different fills read as two different kinds of state.
+        /// Hover and selection share a fill. What marks the selection is its icon turning marigold.
         static let cellHover = Color.white.opacity(0.05)
         static let cellSelected = Color.white.opacity(0.05)
 
         static let label = Color.white.opacity(0.8)
         static let labelStrong = Color.white
         static let icon = Color.white
+        static let iconSelected = Theme.Palette.live
         static let divider = Color.white.opacity(0.05)
         /// An inset field, e.g. a dimension box.
         static let field = Color(red: 0.118, green: 0.118, blue: 0.122)
@@ -89,17 +89,22 @@ enum CaptureChrome {
 
     enum Text {
         static let label = Font.system(size: Theme.Typography.title, weight: .regular)
-        static let value = Font.system(size: 14, weight: .regular).monospacedDigit()
+        static let value = Font.system(size: Theme.Typography.title, weight: .regular).monospacedDigit()
         static let caption = Font.system(size: Theme.Typography.body, weight: .regular)
     }
 
     /// The shared background for a floating bar: a real blur, a dark wash over it, and a hairline.
     struct Bar<Content: View>: View {
         var radius: CGFloat = Metrics.barRadius
+        /// Off in a window that has a shadow of its own.
+        var castsShadow = true
         @ViewBuilder var content: Content
 
         var body: some View {
             content
+                // Dark whatever the Mac is set to, and so is everything in it.
+                .environment(\.colorScheme, .dark)
+                .tint(Theme.Palette.live)
                 // Order matters: the dark wash sits *over* the blur, not under it. The other way
                 // round the blur tints everything behind, which on bright content leaves the bar
                 // washed out and unreadable.
@@ -118,7 +123,7 @@ enum CaptureChrome {
                         .inset(by: -1)
                         .strokeBorder(Colours.borderOuter, lineWidth: 1)
                 )
-                .shadow(color: .black.opacity(0.25), radius: 8, y: 2)
+                .shadow(color: .black.opacity(castsShadow ? 0.25 : 0), radius: 8, y: 2)
         }
     }
 }
