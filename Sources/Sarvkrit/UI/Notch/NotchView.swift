@@ -30,7 +30,7 @@ struct NotchView: View {
                 .fill(.black)
                 .opacity(model.presentation == .nothing ? 0 : 1)
             ledge
-            line
+            line.allowsHitTesting(false)
         }
         .frame(width: cutout.width, height: cutout.height + model.ledgeHeight)
         .animation(shapeAnimation, value: model.ledgeHeight)
@@ -133,6 +133,9 @@ private struct BreathingLine: NSViewRepresentable {
 
         /// Top left origin, to match the shape.
         override var isFlipped: Bool { true }
+
+        /// It lies over the whole ledge. Without this it takes every click meant for Stop.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
         override func layout() {
             super.layout()
