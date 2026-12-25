@@ -1,5 +1,9 @@
 // Renders Sarvkrit's app icon into the asset catalog.
-// Saffron at full strength lives here and nowhere else: the app UI uses Color.accentColor.
+//
+//     swift Scripts/make-icon.swift [output folder]
+//
+// The mark is one line that never lifts: the same line the app draws round the notch, in the same
+// marigold, on the same warm dark. The menu bar keeps the system's ⌘ symbol as a template image.
 import AppKit
 import CoreGraphics
 import Foundation
@@ -8,12 +12,34 @@ let outDir = CommandLine.arguments.count > 1
     ? CommandLine.arguments[1]
     : "Sources/Sarvkrit/Resources/Assets.xcassets/AppIcon.appiconset"
 
+let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+
+func colour(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
+    CGColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
+}
+
+/// The looped square as a single closed line, `extent` wide and centred on the origin.
+func loop(extent: CGFloat) -> CGPath {
+    // The loops are a little smaller than the square between them, as in the system's own symbol.
+    let half = extent * 0.18, radius = (extent / 2 - half) / 2, out = half + radius
+    let path = CGMutablePath()
+    path.move(to: CGPoint(x: half, y: -out))
+    // Each corner goes the long way round, three quarters of a circle.
+    for (x, y, start) in [(1.0, 1.0, 180.0), (-1, 1, 270), (-1, -1, 0), (1, -1, 90)] {
+        let from = CGFloat(start) * .pi / 180
+        path.addArc(center: CGPoint(x: CGFloat(x) * out, y: CGFloat(y) * out), radius: radius,
+                    startAngle: from, endAngle: from - 1.5 * .pi, clockwise: true)
+    }
+    path.closeSubpath()
+    return path
+}
+
 func renderIcon(size: Int) -> Data? {
     let s = CGFloat(size)
     guard let ctx = CGContext(
         data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
-        space: CGColorSpace(name: CGColorSpace.sRGB)!,
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        space: sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
     ) else { return nil }
 
     // macOS app icons carry their own shape and sit inset inside the canvas.
@@ -25,63 +51,37 @@ func renderIcon(size: Int) -> Data? {
     ctx.saveGState()
     ctx.addPath(shape)
     ctx.clip()
-    let gradient = CGGradient(
-        colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
-        colors: [
-            CGColor(srgbRed: 0.980, green: 0.694, blue: 0.216, alpha: 1),
-            CGColor(srgbRed: 0.851, green: 0.400, blue: 0.043, alpha: 1),
-        ] as CFArray,
-        locations: [0, 1]
-    )!
     ctx.drawLinearGradient(
-        gradient,
-        start: CGPoint(x: rect.minX, y: rect.maxY),
-        end: CGPoint(x: rect.maxX, y: rect.minY),
-        options: []
-    )
+        CGGradient(colorsSpace: sRGB, colors: [colour(0x3A302A), colour(0x171311)] as CFArray,
+                   locations: [0, 1])!,
+        start: CGPoint(x: rect.midX, y: rect.maxY), end: CGPoint(x: rect.midX, y: rect.minY),
+        options: [])
     ctx.restoreGState()
 
-    // A hairline of white along the top edge, the way system icons catch light.
-    ctx.saveGState()
-    ctx.addPath(shape)
-    ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.28))
-    ctx.setLineWidth(max(1, s * 0.004))
+    // A hairline round the edge, so the dark shape still has one on a dark Dock.
+    let hairline = max(1, s * 0.004)
+    ctx.addPath(CGPath(roundedRect: rect.insetBy(dx: hairline / 2, dy: hairline / 2),
+                       cornerWidth: radius, cornerHeight: radius, transform: nil))
+    ctx.setStrokeColor(colour(0xFFF3E2, 0.16))
+    ctx.setLineWidth(hairline)
     ctx.strokePath()
-    ctx.restoreGState()
 
-    // The ⌘ mark, drawn from the system symbol so it matches the menu bar glyph.
-    let glyphSize = rect.width * 0.52
-    let config = NSImage.SymbolConfiguration(pointSize: glyphSize, weight: .medium)
-    if let symbol = NSImage(systemSymbolName: "command", accessibilityDescription: nil)?
-        .withSymbolConfiguration(config) {
-        let drawn = NSImage(size: NSSize(width: s, height: s))
-        drawn.lockFocus()
-        if let gctx = NSGraphicsContext.current {
-            gctx.cgContext.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
-            let sz = symbol.size
-            let origin = NSPoint(x: (s - sz.width) / 2, y: (s - sz.height) / 2)
-            symbol.draw(
-                in: NSRect(origin: origin, size: sz),
-                from: .zero, operation: .sourceOver, fraction: 1
-            )
-        }
-        drawn.unlockFocus()
-
-        if let tiff = drawn.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiff),
-           let cgGlyph = rep.cgImage {
-            // Tint the (black) symbol white by clipping to it and filling.
-            ctx.saveGState()
-            ctx.clip(to: CGRect(x: 0, y: 0, width: s, height: s), mask: cgGlyph)
-            ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
-            ctx.fill(CGRect(x: 0, y: 0, width: s, height: s))
-            ctx.restoreGState()
-        }
-    }
+    // Thin where there is room for it. Below 64 pixels a thin line turns to mush, so it gains weight.
+    let weight: CGFloat = size <= 16 ? 0.105 : size <= 32 ? 0.085 : size <= 64 ? 0.066 : size <= 128 ? 0.05 : 0.04
+    let line = loop(extent: rect.width * (size <= 32 ? 0.62 : 0.56))
+        .copy(strokingWithWidth: rect.width * weight, lineCap: .round, lineJoin: .round, miterLimit: 1)
+    ctx.translateBy(x: s / 2, y: s / 2)
+    ctx.addPath(line)
+    ctx.clip()
+    ctx.drawLinearGradient(
+        CGGradient(colorsSpace: sRGB, colors: [colour(0xFFC06B), colour(0xE98A2B)] as CFArray,
+                   locations: [0, 1])!,
+        start: CGPoint(x: -rect.width * 0.28, y: rect.width * 0.28),
+        end: CGPoint(x: rect.width * 0.28, y: -rect.width * 0.28),
+        options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
 
     guard let image = ctx.makeImage() else { return nil }
-    let rep = NSBitmapImageRep(cgImage: image)
-    return rep.representation(using: .png, properties: [:])
+    return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
 }
 
 let sizes = [16, 32, 64, 128, 256, 512, 1024]
