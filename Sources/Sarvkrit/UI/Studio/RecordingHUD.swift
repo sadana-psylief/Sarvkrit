@@ -68,11 +68,19 @@ final class RecordingHUDController {
             onStop: { [weak self] in self?.stop() },
             onPauseResume: { [weak self] in self?.pauseOrResume() },
             onDiscard: { [weak self] in self?.discard() }))
-        panel.contentView = host
+        // **In a plain view, not as the window's content itself.** There, `NSHostingView` resizes
+        // the window on its own whenever it lays out (`updateAnimatedWindowSize`), and it took 19pt
+        // off this one just after it appeared, leaving the timer as "02…". `sizingOptions` does not
+        // turn that off.
+        let container = NSView()
+        container.addSubview(host)
+        panel.contentView = container
         // Sized to its contents rather than to a number picked in advance, and re-centred after,
         // so the pill is as wide as what is in it and no wider.
         let fitting = host.fittingSize
         panel.setContentSize(fitting)
+        host.frame = container.bounds
+        host.autoresizingMask = [.width, .height]
         panel.setFrameOrigin(NSPoint(x: frame.midX - fitting.width / 2, y: frame.minY + 40))
         // **Without this the pill never wakes.** `mouseMoved` is not delivered unless the window
         // asks for it, and SwiftUI's `.onHover` is built on it — the same default that once left
