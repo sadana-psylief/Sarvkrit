@@ -325,6 +325,11 @@ final class BrightnessControl {
         return value
     }
 
+    /// False when the display did not take it.
+    static func writeDisplayServices(_ id: CGDirectDisplayID, _ value: Float) -> Bool {
+        symbols?.set(id, min(1, max(0, value))) == 0
+    }
+
     /// Whether macOS is driving a display in HDR mode.
     ///
     /// Private, and resolved like the rest. The public headroom figures on `NSScreen` answer a

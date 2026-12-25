@@ -100,6 +100,16 @@ final class NotchPriorityTests: XCTestCase {
         XCTAssertGreaterThan(hot.duration, message.duration)
     }
 
+    func testTheVolumeShowsOverKeepAwakeButNeverOverStop() {
+        let loud = NotchPriority.Level(kind: .volume, value: 0.5)
+        let awake = Situation(keepAwake: .init(countdown: hour), level: loud, isHovered: true)
+        XCTAssertEqual(show(awake), .init(line: .level(loud), ledge: .level(loud)))
+        XCTAssertEqual(show(Situation(recording: .init(), level: loud, isHovered: true)).ledge, .recording)
+        XCTAssertEqual(show(Situation(recording: .init(), level: loud)).line, .recording(isPaused: false))
+        XCTAssertFalse(NotchPriority.Ledge.level(loud).takesClicks)
+        XCTAssertEqual(loud.text, "50%")
+    }
+
     func testEachActionBelongsToARealFeature() {
         let ids = Set(FeatureRegistry.makeAll().map(\.id))
         for action in NotchAction.allCases {
@@ -138,6 +148,58 @@ final class NotchPriorityTests: XCTestCase {
         XCTAssertEqual(NotchPriority.timeLeft(52 * 60), "52 min left")
         XCTAssertEqual(NotchPriority.timeLeft(3_600), "1 h left")
         XCTAssertEqual(NotchPriority.timeLeft(72 * 60), "1 h 12 min left")
+    }
+}
+
+final class SystemKeyTests: XCTestCase {
+    func testReadingAPress() {
+        XCTAssertEqual(SystemKey.press(subtype: 8, data1: 0x0000_0A00), .init(key: .volumeUp, isDown: true))
+        XCTAssertEqual(SystemKey.press(subtype: 8, data1: 0x0007_0B00), .init(key: .mute, isDown: false))
+        XCTAssertEqual(SystemKey.press(subtype: 8, data1: 0x0003_0A01), .init(key: .brightnessDown, isDown: true),
+                       "held down")
+        XCTAssertNil(SystemKey.press(subtype: 8, data1: 0x0010_0A00), "play and pause is not ours")
+        XCTAssertNil(SystemKey.press(subtype: 1, data1: 0x0000_0A00))
+        XCTAssertEqual(SystemKey.key(keyCode: 144), .brightnessUp)
+        XCTAssertNil(SystemKey.key(keyCode: 0), "the letter A")
+    }
+
+    func testStepsLandOnSixteenths() {
+        XCTAssertEqual(SystemKey.step(0.5, up: true, fine: false), 0.5625)
+        XCTAssertEqual(SystemKey.step(0.5, up: false, fine: false), 0.4375)
+        XCTAssertEqual(SystemKey.step(0.5001, up: false, fine: false), 0.4375, "hardware rounds")
+        XCTAssertEqual(SystemKey.step(0.52, up: true, fine: false), 0.5625, "onto the next step, not past it")
+        XCTAssertEqual(SystemKey.step(0.5, up: true, fine: true), 0.515625)
+        XCTAssertEqual(SystemKey.step(1, up: true, fine: false), 1)
+        XCTAssertEqual(SystemKey.step(0.01, up: false, fine: false), 0)
+    }
+
+    func testEveryStepFromSilentToFullIsReached() {
+        var level: Float = 0
+        for _ in 0..<16 { level = SystemKey.step(level, up: true, fine: false) }
+        XCTAssertEqual(level, 1)
+        for _ in 0..<16 { level = SystemKey.step(level, up: false, fine: false) }
+        XCTAssertEqual(level, 0)
+    }
+
+    func testOptionAloneIsLeftToMacOS() {
+        XCTAssertTrue(SystemKey.isShortcutToSettings(.maskAlternate))
+        XCTAssertFalse(SystemKey.isShortcutToSettings([.maskAlternate, .maskShift]))
+        XCTAssertFalse(SystemKey.isShortcutToSettings([]))
+    }
+
+    func testAnOrdinaryKeyPassesUntouched() throws {
+        let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true))
+        guard case .pass = SystemKeyHandler().handle(event: event, type: .keyDown) else {
+            return XCTFail("it swallowed a letter")
+        }
+    }
+
+    func testWithNoOutputItCanControlTheKeyGoesToMacOS() throws {
+        let press = try XCTUnwrap(NSEvent.otherEvent(
+            with: .systemDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, subtype: 8, data1: 0x0000_0A00, data2: -1)?.cgEvent)
+        guard case .pass = SystemKeyHandler().handle(event: press, type: try XCTUnwrap(CGEventType(rawValue: 14)))
+        else { return XCTFail("a key nobody acts on") }
     }
 }
 
@@ -264,6 +326,12 @@ final class NotchRenderTests: XCTestCase {
             ("actions-two", .init(ledge: .actions([.capture, .shelf]))),
             ("drop-elsewhere", .init(line: .drop(isOver: false))),
             ("drop-over", .init(line: .drop(isOver: true), ledge: .drop)),
+            ("volume", .init(line: .level(.init(kind: .volume, value: 0.62)),
+                             ledge: .level(.init(kind: .volume, value: 0.62)))),
+            ("muted", .init(line: .level(.init(kind: .volume, value: 0.62, isMuted: true)),
+                            ledge: .level(.init(kind: .volume, value: 0.62, isMuted: true)))),
+            ("brightness", .init(line: .level(.init(kind: .brightness, value: 1)),
+                                 ledge: .level(.init(kind: .brightness, value: 1)))),
             ("warning", .init(line: .warning, ledge: .message(.init(
                 text: NotchWarning.veryHot.text, symbolName: NotchWarning.veryHot.symbolName, isWarning: true)))),
             ("awake-endless", .init(ledge: .keepAwake(nil, []))),

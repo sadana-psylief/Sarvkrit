@@ -33,6 +33,10 @@ final class NotchController {
     private var dragDisplay: CGDirectDisplayID?
     private var dragEnd: DispatchWorkItem?
     private let warnings = NotchWarningMonitor()
+    private var level: NotchPriority.Level?
+    private var levelDisplay: CGDirectDisplayID?
+    private var levelTimeout: DispatchWorkItem?
+    private let systemKeys = SystemKeyHandler()
 
     /// Set by the app: which of the actions would do something now, and how to do them.
     var availableActions: () -> [NotchAction] = { [] }
@@ -59,6 +63,13 @@ final class NotchController {
             .sink { [weak self] _ in self?.refresh() }.store(in: &subscriptions)
         notch.$showsWarnings.removeDuplicates().receive(on: main)
             .sink { [weak self] _ in self?.watchForTrouble() }.store(in: &subscriptions)
+        notch.$showsLevels.removeDuplicates().receive(on: main)
+            .sink { [weak self] _ in self?.takeOrReturnSystemKeys() }.store(in: &subscriptions)
+        AppState.shared.permissions.$isTrusted.removeDuplicates().receive(on: main)
+            .sink { [weak self] _ in self?.takeOrReturnSystemKeys() }.store(in: &subscriptions)
+        systemKeys.onChange = { [weak self] level, display in
+            MainActor.assumeIsolated { self?.show(level, on: display) }
+        }
         // Switching a feature on or off changes what pointing at the notch offers.
         AppState.shared.objectWillChange.receive(on: main)
             .map { [weak self] in self?.availableActions() ?? [] }
@@ -102,6 +113,20 @@ final class NotchController {
         DispatchQueue.main.asyncAfter(deadline: .now() + new.duration, execute: timeout)
         refresh()
         return true
+    }
+
+    func show(_ new: NotchPriority.Level, on display: CGDirectDisplayID?) {
+        guard notch?.isActive == true else { return }
+        level = new
+        levelDisplay = display ?? Self.displayUnderPointer()
+        levelTimeout?.cancel()
+        let timeout = DispatchWorkItem { [weak self] in
+            self?.level = nil
+            self?.refresh()
+        }
+        levelTimeout = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + NotchPriority.Level.duration, execute: timeout)
+        refresh()
     }
 
     /// Whether the recording's buttons belong in the notch rather than in the pill.
@@ -170,8 +195,17 @@ final class NotchController {
         if notch?.isActive == true, notch?.showsWarnings == true { warnings.start() } else { warnings.stop() }
     }
 
+    private func takeOrReturnSystemKeys() {
+        if notch?.isActive == true, notch?.showsLevels == true, AppState.shared.permissions.isTrusted {
+            systemKeys.start()
+        } else {
+            systemKeys.stop()
+        }
+    }
+
     private func activeChanged() {
         watchForTrouble()
+        takeOrReturnSystemKeys()
         RecordingHUDController.shared.placeControls()
         refresh()
     }
@@ -221,7 +255,8 @@ final class NotchController {
         recording?.hasControls = RecordingHUDController.shared.isShownInNotch
         return NotchPriority.Situation(
             recording: recording, keepAwake: keepAwakeSituation(),
-            message: display == messageDisplay ? message : nil, drag: drag(on: display),
+            message: display == messageDisplay ? message : nil,
+            level: display == levelDisplay ? level : nil, drag: drag(on: display),
             actions: notch?.opensOnHover == true ? availableActions() : [],
             isHovered: display == hoveredDisplay)
     }

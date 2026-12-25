@@ -35,13 +35,20 @@ final class NotchFeature: Feature, ObservableObject {
         didSet { defaults.set(showsWarnings, forKey: Self.warningsKey) }
     }
 
+    /// Off unless asked for. It takes the keys from macOS, and needs Accessibility access to do it.
+    @Published var showsLevels: Bool {
+        didSet { defaults.set(showsLevels, forKey: Self.levelsKey) }
+    }
+
     private let defaults: UserDefaults
     private static let hoverKey = "notch.opensOnHover"
     private static let warningsKey = "notch.showsWarnings"
+    private static let levelsKey = "notch.showsLevels"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         opensOnHover = defaults.object(forKey: Self.hoverKey) as? Bool ?? true
+        showsLevels = defaults.bool(forKey: Self.levelsKey)
         showsWarnings = defaults.object(forKey: Self.warningsKey) as? Bool ?? true
     }
 

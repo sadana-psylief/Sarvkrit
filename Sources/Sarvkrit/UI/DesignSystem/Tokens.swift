@@ -42,6 +42,8 @@ enum Theme {
         static let live = dynamic(light: 0xE58325, dark: 0xF8A347)
         /// Recording, or a real problem.
         static let alert = dynamic(light: 0xD93A2B, dark: 0xFF5A4F)
+        /// The brightness line. Cool, so it is never mistaken for the volume.
+        static let daylight = dynamic(light: 0x5B7FA6, dark: 0xDCEBFF)
         static let ink = dynamic(light: 0x2A2119, dark: 0xF3EBE0)
         static let inkQuiet = dynamic(light: 0x7D6E5E, dark: 0xA89A89)
 

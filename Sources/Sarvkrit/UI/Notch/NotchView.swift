@@ -38,6 +38,11 @@ struct NotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
+    private func levelColor(_ level: NotchPriority.Level) -> Color {
+        if level.isMuted { return Theme.Palette.inkQuiet }
+        return level.kind == .brightness ? Theme.Palette.daylight : Theme.Palette.live
+    }
+
     private var shapeAnimation: Animation? {
         if reduceMotion { return nil }
         return isOpen ? Theme.Motion.rimOpen : Theme.Motion.rimClose
@@ -76,6 +81,10 @@ struct NotchView: View {
                 .transition(.opacity)
         case .warning:
             RimLine(fraction: 1, color: Theme.Palette.alert)
+                .transition(.opacity)
+        case .level(let level):
+            RimLine(fraction: level.value, color: levelColor(level), showsTrack: true)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: level)
                 .transition(.opacity)
         case nil:
             EmptyView()
@@ -200,7 +209,7 @@ struct NotchLedge: View {
     @MainActor
     static func height(of ledge: NotchPriority.Ledge, width: CGFloat) -> CGFloat {
         switch ledge {
-        case .recording, .drop, .keepAwake(_, []): return rowHeight
+        case .recording, .drop, .level, .keepAwake(_, []): return rowHeight
         case .keepAwake: return rowHeight + actionsHeight
         case .actions: return actionsHeight
         case .message: break
@@ -232,6 +241,15 @@ struct NotchLedge: View {
             HStack(spacing: Theme.Space.sm) {
                 symbol("tray.and.arrow.down.fill", Theme.Palette.live)
                 Text("Drop to keep it here")
+            }
+        case .level(let level):
+            HStack(spacing: Theme.Space.sm) {
+                // A fixed box: the speaker gains and loses waves, and the number would shift with it.
+                symbol(level.symbolName, level.kind == .brightness ? Theme.Palette.daylight : Theme.Palette.live)
+                    .frame(width: Theme.Space.xl, alignment: .leading)
+                Text(level.kind == .volume ? "Volume" : "Brightness")
+                Spacer(minLength: 0)
+                Text(level.text).monospacedDigit()
             }
         case .message(let message):
             HStack(spacing: Theme.Space.sm) {

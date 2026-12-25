@@ -259,13 +259,15 @@ extension Feature {
     var requiresAccessibility: Bool { requirements.contains(.accessibility) }
 }
 
-/// A feature that reads or rewrites input events through the one shared `CGEventTap`.
-protocol EventTapFeature: Feature {
-    /// Which events this feature wants to see. The tap's mask is the union over all enabled
-    /// event-tap features.
+/// Something that reads or rewrites input events through an `EventTapService`.
+protocol EventTapSubscriber: AnyObject {
+    /// Which events it wants to see. The tap's mask is the union over all its subscribers.
     var eventMask: CGEventMask { get }
     func handle(event: CGEvent, type: CGEventType) -> EventDecision
 }
+
+/// A feature that does so through the one tap features share.
+protocol EventTapFeature: Feature, EventTapSubscriber {}
 
 /// Convenience for building an event mask from `CGEventType`s.
 func eventMask(_ types: CGEventType...) -> CGEventMask {

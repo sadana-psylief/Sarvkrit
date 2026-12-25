@@ -8,12 +8,37 @@ enum NotchPriority {
         var recording: Recording?
         var keepAwake: KeepAwake?
         var message: Message?
+        /// The volume or brightness was just changed with its key.
+        var level: Level?
         /// Something is being dragged that the shelf could hold.
         var drag: Drag?
         /// What pointing at it offers when nothing is running.
         var actions: [NotchAction] = []
         /// The pointer has rested on it long enough to mean it.
         var isHovered = false
+    }
+
+    struct Level: Equatable {
+        enum Kind { case volume, brightness }
+        var kind: Kind
+        /// From 0 to 1.
+        var value: Double
+        var isMuted = false
+
+        /// Long enough to see, and gone before it is in the way.
+        static let duration: TimeInterval = 1.2
+
+        var text: String { isMuted ? "Muted" : "\(Int((value * 100).rounded()))%" }
+
+        var symbolName: String {
+            switch kind {
+            case .brightness: return "sun.max.fill"
+            case .volume:
+                if isMuted || value <= 0 { return "speaker.slash.fill" }
+                return value < 0.34 ? "speaker.wave.1.fill"
+                    : value < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
+            }
+        }
     }
 
     enum Drag: Equatable {
@@ -72,6 +97,7 @@ enum NotchPriority {
         /// Faint while the drag is elsewhere, to say that here is a place to let go.
         case drop(isOver: Bool)
         case warning
+        case level(Level)
     }
 
     /// What the opened part says.
@@ -82,11 +108,14 @@ enum NotchPriority {
         case actions([NotchAction])
         case drop
         case message(Message)
+        case level(Level)
 
-        /// A message is only for reading, so clicks go through it to the window underneath.
+        /// Some are only for reading, so clicks go through them to the window underneath.
         var takesClicks: Bool {
-            if case .message = self { return false }
-            return true
+            switch self {
+            case .message, .level: return false
+            case .recording, .keepAwake, .actions, .drop: return true
+            }
         }
     }
 
@@ -106,6 +135,7 @@ enum NotchPriority {
         if let recording = situation.recording { return .recording(isPaused: recording.isPaused) }
         if situation.drag == .elsewhere { return .drop(isOver: false) }
         if situation.message?.isWarning == true { return .warning }
+        if let level = situation.level { return .level(level) }
         return situation.keepAwake?.countdown.map(Line.countdown)
     }
 
@@ -113,6 +143,10 @@ enum NotchPriority {
         if situation.drag == .overTheNotch { return .drop }
         // Hovering wins over a message: the pointer is probably on its way to Stop, and a message
         // sliding in front of it would take the click.
+        if situation.isHovered, situation.recording?.hasControls == true { return .recording }
+        if let message = situation.message, message.isWarning { return .message(message) }
+        // Before the rest of what hovering opens: the key was pressed after the pointer got there.
+        if let level = situation.level { return .level(level) }
         if situation.isHovered, let live = live(in: situation) { return live }
         if let message = situation.message { return .message(message) }
         guard let recording = situation.recording, recording.hasControls else { return nil }
@@ -139,6 +173,7 @@ enum NotchPriority {
     /// and a drag all belong to something the user is doing right now.
     static func appearsOverFullScreen(_ situation: Situation) -> Bool {
         situation.recording != nil || situation.message != nil || situation.drag != nil
+            || situation.level != nil
     }
 
     static func timeLeft(_ seconds: TimeInterval) -> String {

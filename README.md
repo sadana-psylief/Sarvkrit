@@ -405,10 +405,17 @@ for the time left on Keep Awake, getting shorter as it runs out. Point at it to 
 or discard a recording, or turn Keep Awake off. Short messages appear there too, instead of floating
 lower on the screen.
 
+With nothing running, pointing at it offers **Capture**, **Record**, **Shelf** and **Clipboard**. Drag
+files, text or links onto it to park them on the Shelf. It also tells you, once, when your Mac is very
+hot or nearly out of memory.
+
+It can show the volume and brightness in place of the macOS display. That is off until you ask for it,
+and is the one part that needs Accessibility access.
+
 When nothing is running, nothing is drawn. It opens downwards and is only ever as wide as the notch,
 so it never covers your menu bar icons. On a display without a notch, the line sits just under the
 menu bar, and a recording keeps its usual floating controls. It never appears in your screenshots or recordings, and Keep Awake's line stays hidden in
-full screen. Off until you switch it on, and it needs no permissions.
+full screen. Off until you switch it on.
 
 #### Water Reminder
 

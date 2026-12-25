@@ -22,6 +22,19 @@ struct NotchDetailView: View {
                     here. With the Shelf on, you can also drop files, text and links on the notch.
                     """)
             }
+
+            Section {
+                Toggle("Show volume and brightness here instead", isOn: $feature.showsLevels)
+                if feature.showsLevels, !app.permissions.isTrusted {
+                    PermissionBanner(requirement: .accessibility) { app.permissions.request(.accessibility) }
+                }
+            } footer: {
+                footer("""
+                    Replaces the macOS display when you press the volume or brightness keys. Sarvkrit has \
+                    to catch those keys, so this needs Accessibility access. Anything it can't control, \
+                    such as a monitor's own speakers, still goes to macOS.
+                    """)
+            }
         }
         .formStyle(.grouped)
     }
