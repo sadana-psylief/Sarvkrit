@@ -31,7 +31,7 @@ struct VolumeMixerTrayView: View {
                 }
                 // Grows with the app count. It used to be capped at 132pt because a panel whose
                 // content changed height while open drifted away from the menu bar — and this list
-                // changes on its own every couple of seconds. `MenuBarWindowAnchor` holds the
+                // changes on its own every couple of seconds. `MenuBarController` holds the
                 // panel's top edge now, so the cap was buying nothing. The `ScrollView` stays: it
                 // costs nothing and is the only thing standing between an implausible number of
                 // apps playing at once and a panel taller than the screen.
@@ -49,7 +49,7 @@ struct VolumeMixerTrayView: View {
     private var empty: some View {
         Text("Nothing playing")
             .font(.system(size: Theme.Typography.caption))
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(Theme.Palette.inkQuiet)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.Metrics.rowInset)
             .frame(height: 30)
@@ -58,7 +58,7 @@ struct VolumeMixerTrayView: View {
     private var disclaimer: some View {
         Text(VolumeMixerFeature.shortRecordingDisclaimer)
             .font(.system(size: Theme.Typography.caption))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.Palette.inkQuiet)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.Metrics.rowInset)
@@ -73,7 +73,7 @@ struct VolumeMixerTrayView: View {
             systemImage: "exclamationmark.triangle.fill"
         )
         .font(.system(size: Theme.Typography.caption))
-        .foregroundStyle(.orange)
+        .foregroundStyle(Theme.Palette.alert)
         .padding(.horizontal, Theme.Metrics.rowInset)
         .padding(.vertical, Theme.Space.sm)
     }
@@ -99,10 +99,8 @@ struct VolumeMixerTrayView: View {
                 in: Double(MixerLevels.minimum)...Double(MixerLevels.maximum)
             )
             .controlSize(.mini)
-            // Orange past unity, the one place in the app where the accent colour marks a state
-            // rather than a selection: everything above 100% is Sarvkrit adding gain that was not
-            // in the original, and the slider should say so without a label.
-            .tint(isBoosted ? .orange : .accentColor)
+            // Leaves the colour behind past 100%, where Sarvkrit is adding volume the original never had.
+            .tint(isBoosted ? Theme.Palette.ink : Theme.Palette.live)
 
             percentage(level, isBoosted: isBoosted)
             MixerOutputMenu(
@@ -119,7 +117,7 @@ struct VolumeMixerTrayView: View {
             if let url = process.appURL {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()
             } else {
-                Image(systemName: "app").resizable().foregroundStyle(.secondary)
+                Image(systemName: "app").resizable().foregroundStyle(Theme.Palette.inkQuiet)
             }
         }
         .frame(width: 18, height: 18)
@@ -134,7 +132,7 @@ struct VolumeMixerTrayView: View {
                 .font(.system(size: Theme.Typography.caption, weight: .medium))
                 .monospacedDigit()
         }
-        .foregroundStyle(isBoosted ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.secondary))
+        .foregroundStyle(isBoosted ? Theme.Palette.ink : Theme.Palette.inkQuiet)
         // Wide enough for "⚡200%", so the slider doesn't shorten as an app is boosted.
         .frame(width: 46, alignment: .trailing)
     }
@@ -154,8 +152,8 @@ struct VolumeMixerTrayView: View {
         } label: {
             Image(systemName: level == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
                 .font(.system(size: Theme.Typography.caption))
-                .foregroundStyle(level == 0 ? AnyShapeStyle(Color.orange)
-                                            : AnyShapeStyle(.secondary))
+                .foregroundStyle(level == 0 ? AnyShapeStyle(Theme.Palette.alert)
+                                            : AnyShapeStyle(Theme.Palette.inkQuiet))
                 .frame(width: 18)
         }
         .buttonStyle(.plain)

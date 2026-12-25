@@ -139,13 +139,14 @@ final class KeepAwakeFeature: Feature, ObservableObject {
         AnyView(KeepAwakeDetailView(feature: self))
     }
 
-    /// The one panel that stays on the strip while its feature is off — see
+    /// One of the two pages that stay while their feature is off — see
     /// `Feature.panelIsItsOwnSwitch`, which explains why.
     var panelIsItsOwnSwitch: Bool { true }
 
     @MainActor
     func trayPanels() -> [TrayPanel] {
-        [TrayPanel(id: "keep-awake", title: "Keep Awake", symbolName: "moon.zzz") {
+        [TrayPanel(id: "keep-awake", title: "Keep Awake", symbolName: "moon.zzz",
+                   accessory: FeatureSwitch(feature: self)) {
             KeepAwakeTrayView(feature: self)
         }]
     }

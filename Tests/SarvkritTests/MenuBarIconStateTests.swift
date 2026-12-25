@@ -76,22 +76,6 @@ final class MenuBarIconStateTests: XCTestCase {
         XCTAssertNil(MenuBarIconState.countdownText(remaining: -5), "an expired timer shows nothing")
     }
 
-    // MARK: - Panel header
-
-    func testTheHeaderSaysWhatIsHappening() {
-        XCTAssertEqual(MenuBarIconState.statusLine(state: .awake, remaining: 28 * 60), "Awake · 28m left")
-        XCTAssertEqual(
-            MenuBarIconState.statusLine(state: .systemSleepDisabled, remaining: nil),
-            "Sleep disabled")
-        XCTAssertEqual(MenuBarIconState.statusLine(state: .awake, remaining: nil), "Awake")
-    }
-
-    func testTheHeaderSaysNothingWhenIdle() {
-        XCTAssertNil(MenuBarIconState.statusLine(state: .idle, remaining: nil))
-        XCTAssertNil(MenuBarIconState.statusLine(state: .idle, remaining: 600),
-                     "a leftover countdown must not resurrect the header")
-    }
-
     // MARK: - Water sits between the two sleep states
 
     func testThirstOutranksTheKeepAwakeCup() {
@@ -135,7 +119,6 @@ final class MenuBarIconStateTests: XCTestCase {
         XCTAssertEqual(MenuBarIconState.thirsty(.building).symbolName, "drop.halffull")
         XCTAssertEqual(MenuBarIconState.thirsty(.urgent).symbolName, "drop.fill")
         XCTAssertTrue(MenuBarIconState.thirsty(.gentle).accessibilityLabel.contains("water"))
-        XCTAssertEqual(MenuBarIconState.statusLine(state: .thirsty(.urgent), remaining: nil), "Time for water")
     }
 
     // MARK: - The microphone outranks everything
@@ -189,14 +172,6 @@ final class MenuBarIconStateTests: XCTestCase {
         )
     }
 
-    func testTheMutedStateShowsAStatusLineWithNoCountdown() {
-        // There is nothing counting down, so it must not render "· 0m left".
-        XCTAssertEqual(
-            MenuBarIconState.statusLine(state: .microphoneMuted, remaining: nil), "Mic muted")
-        XCTAssertEqual(
-            MenuBarIconState.statusLine(state: .microphoneMuted, remaining: 300), "Mic muted")
-    }
-
     // MARK: - The camera outranks even a muted mic
 
     func testAnActiveCameraWinsOverEverything() {
@@ -246,11 +221,6 @@ final class MenuBarIconStateTests: XCTestCase {
             MenuBarIconState.cameraOn.accessibilityLabel.lowercased().contains("camera"),
             "the icon says nothing to VoiceOver without this"
         )
-    }
-
-    func testTheCameraStatusLineCarriesNoCountdown() {
-        XCTAssertEqual(MenuBarIconState.statusLine(state: .cameraOn, remaining: nil), "Camera on")
-        XCTAssertEqual(MenuBarIconState.statusLine(state: .cameraOn, remaining: 300), "Camera on")
     }
 
     // MARK: - Sharing the one text slot

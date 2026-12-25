@@ -76,7 +76,7 @@ final class SystemMonitorPaneRenderTests: XCTestCase {
     func testEveryPanelLaysOutWhicheverMetricsAreWatched() {
         // This used to assert the tray content was the *same height* whatever was switched on,
         // because a `MenuBarExtra` panel is anchored under its icon once and content that changed
-        // height while open dragged its top edge off the menu bar. `MenuBarWindowAnchor` resizes
+        // height while open dragged its top edge off the menu bar. `MenuBarController` resizes
         // the panel on every height change now, and the strip's panels differ in height by
         // hundreds of points anyway — so equal height is neither achievable nor needed, and what
         // is left worth pinning is that every combination lays out at all.

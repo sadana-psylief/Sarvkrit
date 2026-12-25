@@ -32,7 +32,7 @@ struct CollapsibleHeader: View {
     var body: some View {
         HStack(spacing: Theme.Space.sm) {
             Image(systemName: "chevron.right")
-                .font(.system(size: Theme.Typography.section, weight: .semibold))
+                .font(.system(size: Theme.Typography.fine, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .rotationEffect(.degrees(isExpanded ? 90 : 0))
             Text(title)

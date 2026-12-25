@@ -3,12 +3,10 @@ import SwiftUI
 import XCTest
 @testable import Sarvkrit
 
-/// Lays out every panel in the menu bar strip.
+/// Lays out the menu panel and every page in it.
 ///
-/// The panel is a `MenuBarExtra` window, which means it cannot be opened without a real click on a
-/// real status item — so nothing else in the suite ever sees it. These tests prove each panel
-/// builds and lays out, in both appearances, against the data shapes that are actually hard: no
-/// samples at all, a history that is entirely gaps, nothing playing.
+/// Against the data shapes that are actually hard: no samples at all, a history that is entirely gaps,
+/// nothing playing. `MenuBarControllerTests` covers the window around it.
 ///
 /// Set `SARVKRIT_PREVIEW_DIR` to also write a PNG per panel, which is how the layout gets looked at
 /// rather than merely asserted about.
@@ -35,13 +33,14 @@ final class TrayPanelRenderTests: XCTestCase {
             rootView: view
                 .environmentObject(AppState.shared)
                 .frame(width: Theme.Size.dropdownWidth)
-                // The panel's own backdrop. `MenuBarExtra` supplies one in the real thing; here
-                // the window is clear, and a panel drawn on nothing is unreadable.
-                .background(scheme == .dark ? Color(white: 0.13) : Color(white: 0.96))
+                // What `MenuPanelFrame` and `MenuBarView` put around it in the real thing.
+                .foregroundStyle(Theme.Palette.ink)
+                .tint(Theme.Palette.live)
+                .background(Theme.Palette.paper)
         )
         // Height comes from the content, never from the caller. Imposing one reproduced nothing
         // the user would ever see: the real panel is sized to its content by
-        // `MenuBarWindowAnchor`, and a fixed frame instead let a tall panel draw straight over the
+        // `MenuBarController`, and a fixed frame instead let a tall panel draw straight over the
         // menu rows beneath it — an overlap that exists only in a bitmap nobody resized.
         let size = CGSize(width: Theme.Size.dropdownWidth,
                           height: max(1, host.fittingSize.height))
@@ -86,10 +85,6 @@ final class TrayPanelRenderTests: XCTestCase {
             .write(to: URL(fileURLWithPath: directory).appendingPathComponent("\(name).png"))
     }
 
-    private var keepAwake: KeepAwakeFeature {
-        AppState.shared.features.compactMap { $0 as? KeepAwakeFeature }.first!
-    }
-
     /// Every panel the registry can contribute, whether or not its feature is currently on — the
     /// point is that each one lays out, not that this Mac happens to have it switched on.
     private var allPanels: [TrayPanel] {
@@ -112,6 +107,19 @@ final class TrayPanelRenderTests: XCTestCase {
         }
     }
 
+    /// A page that would settle for less than its own height never settles in a window it sizes: each
+    /// pass squeezes it again, and AppKit ends that with an exception.
+    func testNoPageGivesUpHeightWhenSqueezed() {
+        for panel in allPanels {
+            let host = NSHostingController(rootView: panel.content()
+                .environmentObject(AppState.shared)
+                .frame(width: Theme.Size.dropdownWidth))
+            let ideal = host.sizeThatFits(in: CGSize(width: Theme.Size.dropdownWidth, height: CGFloat.infinity))
+            let squeezed = host.sizeThatFits(in: CGSize(width: Theme.Size.dropdownWidth, height: 1))
+            XCTAssertEqual(squeezed.height, ideal.height, accuracy: 0.5, panel.id)
+        }
+    }
+
     func testTheFeaturesPanelLaysOutWithEverySwitchInIt() throws {
         // The tallest thing in the app by some margin — eighteen rows and seven headers — and the
         // one panel that has to scroll rather than grow.
@@ -123,46 +131,41 @@ final class TrayPanelRenderTests: XCTestCase {
         }
     }
 
-    func testTheStripLaysOutWithEveryPanelOnIt() throws {
-        // Nine icons at a fixed 34pt square have to fit the panel's width with room to spare; the
-        // width stopped being a function of the tab count when the labels went, and this is what
-        // would notice if a tenth panel ever changed that.
-        let panels = allPanels + [
-            TrayPanel(id: TrayPanel.featuresID, title: "Features", symbolName: "switch.2") {
-                EmptyView()
-            },
-            TrayPanel(id: TrayPanel.generalID, title: "General", symbolName: "gearshape") {
-                EmptyView()
-            },
-        ]
+    /// Its own app state, so this neither shows nor changes what is switched on here.
+    private func state(on ids: Set<String>) throws -> (AppState, MenuBarSources) {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "menu.render.\(UUID())"))
+        let app = AppState(features: FeatureRegistry.makeAll(), store: FeatureStore(defaults: defaults),
+                           defaults: defaults)
+        for feature in app.features { app.setEnabled(feature, ids.contains(feature.id)) }
+        return (app, try XCTUnwrap(MenuBarSources(app.features)))
+    }
+
+    private func menu(_ app: AppState, _ sources: MenuBarSources, tools: [QuickAction],
+                      page: String? = nil) -> some View {
+        MenuBarView(sources: sources, actions: .init(available: tools), page: page).environmentObject(app)
+    }
+
+    func testThePanelLaysOutWithEverythingOff() throws {
+        let (app, sources) = try state(on: [])
         for scheme in [ColorScheme.light, .dark] {
-            let rep = try snapshot(
-                TrayPanelStrip(panels: panels, selection: .constant("system"))
-                    .padding(Theme.Space.md),
-                                   scheme: scheme)
-            XCTAssertGreaterThan(rep.pixelsWide, 0)
-            try write(rep, named: "strip-\(scheme == .dark ? "dark" : "light")")
+            let rep = try snapshot(menu(app, sources, tools: []), scheme: scheme)
+            XCTAssertGreaterThan(rep.pixelsHigh, 0)
+            try write(rep, named: "menu-off-\(scheme == .dark ? "dark" : "light")")
         }
     }
 
-    func testTheWholePanelLaysOut() throws {
-        let restore = AppState.shared.selectedTrayTabID
-        defer { AppState.shared.selectedTrayTabID = restore }
-
-        // Only ids that are actually on the strip in this test host. Sweeping over the monitor's
-        // four while the monitor is switched off rendered Sound four times over and asserted it had
-        // pixels — a test that photographs the wrong panel and passes. The monitor's own panels are
-        // covered against real readings in `testTheMonitorPanelsRenderAgainstRealReadings`.
-        let available = Set(AppState.shared.contributedTrayPanels.map(\.id))
-        for id in (["keep-awake", "sound", "system", "network", "disks", "power"]
-                    .filter(available.contains)
-                   + [TrayPanel.featuresID, TrayPanel.generalID]) {
-            AppState.shared.selectedTrayTabID = id
+    func testThePanelOpensOnNowAndEachPageLaysOut() throws {
+        let (app, sources) = try state(on: [
+            "system-monitor", "audio-switcher", "displays", "shelf", "clipboard-history"])
+        for _ in 0..<3 {
+            sources.monitor.apply(sources.monitor.takeSnapshot())
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        for page in [nil, "system", "power", "disks", MenuBarView.featuresID, "a page that has gone"] {
             for scheme in [ColorScheme.light, .dark] {
-                let rep = try snapshot(MenuBarView(keepAwakeFeature: keepAwake),
-                                   scheme: scheme)
-                XCTAssertGreaterThan(rep.pixelsWide, 0)
-                try write(rep, named: "menu-\(id)-\(scheme == .dark ? "dark" : "light")")
+                let rep = try snapshot(menu(app, sources, tools: QuickAction.allCases, page: page), scheme: scheme)
+                XCTAssertGreaterThan(rep.pixelsHigh, 0)
+                try write(rep, named: "menu-\(page ?? "now")-\(scheme == .dark ? "dark" : "light")")
             }
         }
     }

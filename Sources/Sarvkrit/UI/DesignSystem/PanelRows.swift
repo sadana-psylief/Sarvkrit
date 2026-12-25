@@ -1,140 +1,78 @@
 import SwiftUI
 
-// The pieces a menu bar panel is built from.
+// What the menu panel shows a reading with. `SettingsRow` is its counterpart for a setting.
 //
-// Every one of these is a *layout* over stock controls and semantic colours, per `Tokens.swift`:
-// there is no `ButtonStyle`, `ToggleStyle` or `SliderStyle` in this file and there should not be.
-// What they add is the one thing the design system was missing — a vocabulary for showing a
-// reading, as opposed to showing a setting, which is all `SettingsRow` could ever do.
-//
-// They share `Theme.Metrics.rowInset` throughout, so a meter row and a toggle row put their text
-// in the same column whether or not they are in the same card.
+// All of them keep `Theme.Metrics.rowInset`, so text lines up down the page whatever is on it.
 
-/// A horizontal measure: a filled track, rounded at both ends.
-///
-/// Deliberately thin. Anything thicker reads as a slider, and nothing here is draggable — a control
-/// that invites a drag and ignores it is worse than a plain rectangle.
+/// A straight length of the line. Thin on purpose: anything thicker looks like a slider, and this
+/// can't be dragged.
 struct MeterBar: View {
     let value: Double?
     var ceiling: Double = 100
-    var tint: Color = .accentColor
+    var color = Theme.Palette.live
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Capsule().fill(.quaternary)
-                Capsule()
-                    .fill(tint)
-                    .frame(width: geometry.size.width * fraction)
-            }
-        }
-        .frame(height: Theme.Metrics.meterHeight)
-        // The number beside it says everything this conveys, and says it precisely.
-        .accessibilityHidden(true)
+        RimMeter(fraction: value.flatMap { ceiling > 0 ? $0 / ceiling : nil }, shape: Level(), color: color)
+            .frame(height: Theme.Metrics.meterHeight)
     }
 
-    /// Clamped at both ends. Tick-delta arithmetic overshoots 100% as a core comes online, and a
-    /// fill wider than its own track spills past the rounded end.
-    private var fraction: CGFloat {
-        guard let value, ceiling > 0 else { return 0 }
-        return CGFloat(min(1, max(0, value / ceiling)))
+    private struct Level: Shape {
+        func path(in rect: CGRect) -> Path {
+            // Inset by the round caps, which are drawn past each end.
+            let cap = Theme.Metrics.meterHeight / 2
+            return Path { path in
+                path.move(to: CGPoint(x: rect.minX + cap, y: rect.midY))
+                path.addLine(to: CGPoint(x: max(rect.minX + cap, rect.maxX - cap), y: rect.midY))
+            }
+        }
     }
 }
 
-/// A named reading: title, an optional meter, and the number.
+/// A named reading, with its meter underneath.
 ///
-/// The number is the point, so it is the largest thing in the row and always monospaced — a value
-/// that changes every two seconds must not shuffle the row's contents as its digits change width.
+/// Underneath rather than between the two, so the number is as wide as it needs to be. It used to have
+/// a fixed column, and a laptop on its charger showed "−64.8…".
 struct StatRow: View {
     let title: String
+    var detail: String?
+    /// The detail is bad news.
+    var isWarning = false
     let value: String
-    var symbolName: String?
     var meter: Double?
     var ceiling: Double = 100
-    var tint: Color = .accentColor
-    /// Dims the whole row for a reading that is switched off, rather than hiding it. A missing row
-    /// implies a reading that doesn't exist; a dimmed one says it isn't being taken.
-    var isMuted: Bool = false
+    /// Dimmed rather than hidden: a missing row says there is no such reading, and there is.
+    var isMuted = false
 
     var body: some View {
-        HStack(spacing: Theme.Space.md) {
-            if let symbolName {
-                Image(systemName: symbolName)
-                    .font(.system(size: Theme.Typography.body))
-                    .foregroundStyle(isMuted ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
-                    .frame(width: Theme.Metrics.iconColumn, alignment: .center)
+        VStack(spacing: Theme.Space.sm) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
+                Text(title).font(.system(size: Theme.Typography.title))
+                if let detail {
+                    Text(detail)
+                        .font(.system(size: Theme.Typography.body))
+                        .foregroundStyle(isWarning ? Theme.Palette.alert : Theme.Palette.inkQuiet)
+                }
+                Spacer(minLength: Theme.Space.sm)
+                Text(value)
+                    .font(.system(size: Theme.Typography.metric, weight: .medium))
+                    .monospacedDigit()
             }
-            Text(title)
-                .font(.system(size: Theme.Typography.body))
-                .foregroundStyle(isMuted ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))
-                .lineLimit(1)
-
-            if meter != nil || !isMuted {
-                MeterBar(value: meter, ceiling: ceiling, tint: isMuted ? .secondary : tint)
-                    .frame(maxWidth: .infinity)
-            } else {
-                Spacer()
-            }
-
-            Text(value)
-                .font(.system(size: Theme.Typography.metric, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(isMuted ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))
-                // A fixed column, so the meters above and below each other end at the same x
-                // whatever their numbers happen to be.
-                .frame(width: 58, alignment: .trailing)
+            .lineLimit(1)
+            if meter != nil { MeterBar(value: meter, ceiling: ceiling) }
         }
         .padding(.horizontal, Theme.Metrics.rowInset)
-        .frame(height: Theme.Metrics.panelRowHeight)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title), \(value)")
-    }
-}
-
-/// A boxed headline number with a small label above it — a temperature, a wattage.
-///
-/// Sits in a row of two or three. Each takes an equal share of the width so the numbers line up
-/// vertically, which is what makes three of them read as one instrument rather than three.
-struct StatTile: View {
-    let label: String
-    let value: String
-    var symbolName: String?
-
-    var body: some View {
-        VStack(spacing: 2) {
-            HStack(spacing: Theme.Space.xs) {
-                if let symbolName {
-                    Image(systemName: symbolName).font(.system(size: Theme.Typography.fine))
-                }
-                Text(label).font(.system(size: Theme.Typography.caption))
-            }
-            .foregroundStyle(.secondary)
-
-            Text(value)
-                .font(.system(size: Theme.Typography.stat, weight: .medium))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-        .frame(maxWidth: .infinity)
         .padding(.vertical, Theme.Space.sm)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .fill(.quaternary.opacity(0.4))
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(label), \(value)")
+        .opacity(isMuted ? 0.5 : 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue([value, detail].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
 /// Two readings that only mean something as a pair: down and up, read and written.
-///
-/// One row, split by a rule, because they are two halves of one measurement. Shown as two separate
-/// `StatRow`s they read as unrelated numbers that happen to be adjacent.
 struct SplitStat: View {
     struct Half {
         let symbolName: String
-        let tint: Color
         let value: String
         let caption: String
     }
@@ -143,9 +81,8 @@ struct SplitStat: View {
     let trailing: Half
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: Theme.Space.md) {
             half(leading)
-            Divider().frame(height: 34)
             half(trailing)
         }
         .padding(.horizontal, Theme.Metrics.rowInset)
@@ -153,74 +90,60 @@ struct SplitStat: View {
     }
 
     private func half(_ half: Half) -> some View {
-        HStack(spacing: Theme.Space.sm) {
-            Image(systemName: half.symbolName)
-                .font(.system(size: Theme.Typography.title, weight: .medium))
-                .foregroundStyle(half.tint)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(half.value)
-                    .font(.system(size: Theme.Typography.metric, weight: .semibold))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                Text(half.caption)
-                    .font(.system(size: Theme.Typography.caption))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(half.value)
+                .font(.system(size: Theme.Typography.stat, weight: .medium))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                // May shrink to fit the width, never the height. Otherwise a window sized by this page
+                // shrinks the text, which shrinks the window, until AppKit stops it with an exception.
+                .fixedSize(horizontal: false, vertical: true)
+            Label(half.caption, systemImage: half.symbolName)
+                .font(.system(size: Theme.Typography.body))
+                .foregroundStyle(Theme.Palette.inkQuiet)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, Theme.Space.sm)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(half.caption), \(half.value)")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(half.caption)
+        .accessibilityValue(half.value)
     }
 }
 
-/// A short status in a capsule with a filled dot: SMART, Normal, Mac awake.
-///
-/// The dot carries the state as well as the colour does, so the pill still says which state it is
-/// in for anyone who cannot tell the tints apart.
-struct StatusPill: View {
-    let text: String
-    var tint: Color = .green
-
-    var body: some View {
-        HStack(spacing: Theme.Space.xs) {
-            Circle().fill(tint).frame(width: 6, height: 6)
-            Text(text)
-                .font(.system(size: Theme.Typography.caption, weight: .medium))
-                .foregroundStyle(tint)
-        }
-        .padding(.horizontal, Theme.Space.sm)
-        .padding(.vertical, 3)
-        .background(Capsule().fill(tint.opacity(0.15)))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(text)
-    }
-}
-
-/// A quiet line at the foot of a card: uptime, session totals, a note about what isn't readable.
+/// A quiet line at the foot of a page: uptime, session totals, a note about what isn't readable.
 struct FootnoteRow<Trailing: View>: View {
     let text: String
-    var symbolName: String?
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        HStack(spacing: Theme.Space.sm) {
-            if let symbolName {
-                Image(systemName: symbolName).font(.system(size: Theme.Typography.fine))
-            }
-            Text(text).font(.system(size: Theme.Typography.caption))
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
+            Text(text).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: Theme.Space.sm)
-            trailing
+            trailing.monospacedDigit().lineLimit(1)
         }
-        .foregroundStyle(.secondary)
+        .font(.system(size: Theme.Typography.body))
+        .foregroundStyle(Theme.Palette.inkQuiet)
         .padding(.horizontal, Theme.Metrics.rowInset)
-        .frame(height: Theme.Metrics.menuRowHeight)
+        .padding(.vertical, Theme.Space.sm)
+        .accessibilityElement(children: .combine)
     }
 }
 
 extension FootnoteRow where Trailing == EmptyView {
-    init(text: String, symbolName: String? = nil) {
-        self.init(text: text, symbolName: symbolName) { EmptyView() }
+    init(text: String) {
+        self.init(text: text) { EmptyView() }
+    }
+}
+
+/// A row's live reading. Watches the feature itself, which SwiftUI would not do through `AppState`.
+struct LiveValue<Source: ObservableObject>: View {
+    @ObservedObject var source: Source
+    let text: (Source) -> String?
+
+    var body: some View {
+        Text(text(source) ?? "")
+            .monospacedDigit()
+            .foregroundStyle(Theme.Palette.inkQuiet)
+            .allowsHitTesting(false)
     }
 }

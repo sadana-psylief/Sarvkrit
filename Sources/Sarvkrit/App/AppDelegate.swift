@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         wireScreenshots()
         wireRecording()
         wireNotch()
+        startMenuBar()
         wirePinToScreen()
         // Installed unconditionally, before anything can put a window on screen. This is the one
         // shortcut that must never be missing when it is needed.
@@ -345,23 +346,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let notch = features.compactMap({ $0 as? NotchFeature }).first,
               let keepAwake = features.compactMap({ $0 as? KeepAwakeFeature }).first else { return }
         let controller = NotchController.shared
-        controller.availableActions = {
-            NotchAction.allCases.filter { action in
-                features.contains {
-                    $0.id == action.featureID && AppState.shared.isEnabled($0) && !AppState.shared.isBlocked($0)
-                }
-            }
-        }
-        controller.perform = { action in
-            switch action {
-            case .capture: features.compactMap { $0 as? ScreenshotFeature }.first?.captureArea?()
-            case .record: features.compactMap { $0 as? ScreenRecordingFeature }.first?.startStop?()
-            case .shelf: ShelfController.shared.toggle()
-            case .clipboard: ClipboardPickerController.shared.show()
-            }
-        }
+        controller.availableActions = Self.availableActions
+        controller.perform = Self.perform
         controller.park = { ShelfController.shared.park($0) }
         controller.start(notch: notch, keepAwake: keepAwake)
+    }
+
+    /// What the notch and the menu panel both offer.
+    private static func availableActions() -> [QuickAction] {
+        let app = AppState.shared
+        return QuickAction.allCases.filter { action in
+            app.features.contains { $0.id == action.featureID && app.isEnabled($0) && !app.isBlocked($0) }
+        }
+    }
+
+    private static func perform(_ action: QuickAction) {
+        let features = AppState.shared.features
+        switch action {
+        case .capture: features.compactMap { $0 as? ScreenshotFeature }.first?.captureArea?()
+        case .record: features.compactMap { $0 as? ScreenRecordingFeature }.first?.startStop?()
+        case .shelf: ShelfController.shared.toggle()
+        case .clipboard: ClipboardPickerController.shared.show()
+        }
+    }
+
+    private func startMenuBar() {
+        let app = AppState.shared
+        let controller = MenuBarController.shared
+        controller.start(app: app) { sources in
+            // The panel goes first, so it is neither in the capture nor holding the keyboard.
+            let actions = MenuBarView.Actions(
+                available: Self.availableActions(),
+                perform: { controller.close(); Self.perform($0) },
+                openWindow: { controller.close(); MainWindowController.shared.show() })
+            return AnyView(MenuBarView(sources: sources, actions: actions).environmentObject(app))
+        }
     }
 
     /// Fullscreen capture, wired the same way — the feature knows nothing about toasts or windows.

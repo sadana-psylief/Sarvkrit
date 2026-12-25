@@ -4,9 +4,9 @@ import SwiftUI
 /// The only numbers any view is allowed to invent.
 ///
 /// The design rule for Sarvkrit is: never hand-roll a control AppKit already provides. Stock
-/// `Toggle`, `Form`, `NavigationSplitView` and semantic colors are what make dark mode,
-/// Increase Contrast, Reduce Transparency and VoiceOver work without a line of extra code.
-/// These tokens cover only the spacing and shape choices that stock controls don't make for us.
+/// `Toggle`, `Slider`, `Form` and `NavigationSplitView` are what make dark mode and VoiceOver work
+/// without a line of extra code. What is ours to draw is what AppKit has no version of: the line,
+/// as a meter or around the notch, and the paper it sits on.
 ///
 /// `DesignTokenUsageTests` holds the line: a view that writes a font size or corner radius as a
 /// number fails it. The few that still do are counted there, and that count may only go down.
@@ -32,6 +32,8 @@ enum Theme {
         /// Anything fully rounded: status pills, meter bars. Large rather than computed, because
         /// `RoundedRectangle` clamps to half the smaller side and a capsule is what that gives.
         static let pill: CGFloat = 999
+        /// A floating window of our own.
+        static let sheet: CGFloat = 20
         /// The lower corners of the notch, and of the line around it.
         static let rim: CGFloat = 11
     }
@@ -39,20 +41,48 @@ enum Theme {
     /// The colours that mean something. Everything else stays with the system's own.
     enum Palette {
         /// Live, or chosen. Never a warning. For lines and fills, not for small text.
-        static let live = dynamic(light: 0xE58325, dark: 0xF8A347)
+        static let live = Tone(light: 0xE58325, dark: 0xF8A347).color
         /// Recording, or a real problem.
-        static let alert = dynamic(light: 0xD93A2B, dark: 0xFF5A4F)
+        static let alert = Tone(light: 0xD93A2B, dark: 0xFF5A4F).color
         /// The brightness line. Cool, so it is never mistaken for the volume.
-        static let daylight = dynamic(light: 0x5B7FA6, dark: 0xDCEBFF)
-        static let ink = dynamic(light: 0x2A2119, dark: 0xF3EBE0)
-        static let inkQuiet = dynamic(light: 0x7D6E5E, dark: 0xA89A89)
+        static let daylight = Tone(light: 0x5B7FA6, dark: 0xDCEBFF).color
+        static let ink = inkTone.color
+        static let inkQuiet = inkQuietTone.color
+        /// What the menu panel is drawn on. Solid: it is for reading.
+        static let paper = paperTone.color
+        /// Rules between rows, and the empty part of a meter.
+        static let hairline = hairlineTone.color
 
-        /// In code rather than in the asset catalogue, so light and dark sit side by side and a test
-        /// can check their contrast.
-        private static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        static let inkTone = Tone(light: 0x2A2119, dark: 0xF3EBE0)
+        static let inkQuietTone = Tone(light: 0x7D6E5E, dark: 0xA89A89,
+                                       contrastLight: 0x4A3F34, contrastDark: 0xD8CCBD)
+        static let paperTone = Tone(light: 0xFBF7F1, dark: 0x1D1916)
+        static let hairlineTone = Tone(light: 0xE6DCCF, dark: 0x3A332C,
+                                       contrastLight: 0x8C7E6D, contrastDark: 0x857868)
+    }
+
+    /// A colour for each appearance. In code rather than in the asset catalogue, so they sit side by
+    /// side and a test can check their contrast.
+    struct Tone {
+        var light: UInt32
+        var dark: UInt32
+        /// For Increase Contrast, where the first two would be too faint.
+        var contrastLight: UInt32?
+        var contrastDark: UInt32?
+
+        func hex(in appearance: NSAppearance.Name?) -> UInt32 {
+            switch appearance {
+            case .darkAqua: return dark
+            case .accessibilityHighContrastAqua: return contrastLight ?? light
+            case .accessibilityHighContrastDarkAqua: return contrastDark ?? dark
+            default: return light
+            }
+        }
+
+        var color: Color {
             Color(nsColor: NSColor(name: nil) { appearance in
-                let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-                let hex = isDark ? dark : light
+                let hex = hex(in: appearance.bestMatch(from: [
+                    .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]))
                 return NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255,
                                green: CGFloat(hex >> 8 & 0xFF) / 255,
                                blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
@@ -67,10 +97,7 @@ enum Theme {
     /// rather than by coincidence. Weights stay at the call site: the same size is regular in a
     /// caption and semibold in a header, and folding that in would need a token per pairing.
     enum Typography {
-        /// Tracked uppercase section labels — `SectionHeader`.
-        static let section: CGFloat = 10
-        /// Small print and the tiny glyphs beside it. The same size as `section` and named apart from
-        /// it, because one labels a group and the other is only small.
+        /// Small print and the tiny glyphs beside it.
         static let fine: CGFloat = 10
         /// Secondary text under a title, and anything tertiary.
         static let caption: CGFloat = 11
@@ -94,39 +121,22 @@ enum Theme {
         static let iconColumn: CGFloat = 26
         static let switchColumn: CGFloat = 40
         static let rowInset: CGFloat = 12
+        /// The recording editor's column of tools.
         static let tabIcon: CGFloat = 15
-        static let tabRadius: CGFloat = 8
-        /// Separators start after the icon column, the way grouped lists inset them.
-        static let separatorInset: CGFloat = rowInset + iconColumn + Space.md
-
-        /// An icon-only tab. Square, because there is no longer a label to set the width, and 34
-        /// so the 15pt glyph keeps a comfortable margin without the strip dominating the panel.
         static let tabSquare: CGFloat = 34
+        static let tabRadius: CGFloat = 8
         /// A row inside a panel card: taller than a menu row because it carries a meter or a
         /// slider, shorter than a toggle row because it has no caption line to reserve.
         static let panelRowHeight: CGFloat = 34
-        /// The track of a `MeterBar`. Thin enough to read as a measure rather than a control —
-        /// nothing here is draggable.
-        static let meterHeight: CGFloat = 6
+        /// Every meter, straight or around a number. The weight of the line at the notch.
+        static let meterHeight: CGFloat = 3
     }
 
     enum Size {
-        /// The panel's width, and no longer a function of the tab count.
-        ///
-        /// It used to be. Tabs carried a label, so each new one squeezed every other, and this
-        /// constant grew 320 → 360 → 420 → 480 chasing a legible width for the longest word. Tabs
-        /// are icons now: they are a fixed 34pt square each, and nine of them occupy 330pt of any
-        /// width at all. So this is chosen for the *content* instead — 420 is what a two-column
-        /// `SplitStat` and a 110pt app name beside a slider both want, and adding a tenth panel
-        /// will not change it.
-        static let dropdownWidth: CGFloat = 420
-        /// How tall a panel's content may grow before it scrolls inside itself.
-        ///
-        /// The Features panel lists every feature in the app — eighteen rows and seven headers,
-        /// well over a thousand points — and the menu bar panel is anchored under the icon, so a
-        /// panel taller than the screen has nowhere to go. Everything else stays well under this
-        /// and never sees a scroller.
-        static let panelMaxContentHeight: CGFloat = 420
+        /// Wide enough for an app's name, its slider and its output on one row.
+        static let dropdownWidth: CGFloat = 380
+        /// How tall a page in the menu panel may grow before it scrolls. Features is the one that does.
+        static let panelMaxContentHeight: CGFloat = 480
         static let iconTile: CGFloat = 28
         static let windowMin = CGSize(width: 680, height: 440)
         static let windowDefault = CGSize(width: 720, height: 480)
@@ -136,8 +146,8 @@ enum Theme {
     /// that animates for its own sake feels slow.
     enum Motion {
         /// The same curve as a scalar, for the one place motion is not a SwiftUI animation:
-        /// `MenuBarWindowAnchor` animates an `NSWindow` frame through `NSAnimationContext`, which
-        /// takes a duration and a `CAMediaTimingFunction`. `standard` is derived from it so the
+        /// `MenuBarController` animates an `NSWindow` frame through `NSAnimationContext`, which takes a
+        /// duration and a `CAMediaTimingFunction`. `standard` is derived from it so the
         /// AppKit and SwiftUI halves of "one curve for the whole app" cannot drift apart.
         static let standardDuration: TimeInterval = 0.15
 
@@ -185,7 +195,7 @@ extension View {
     /// Hand cursor over anything that responds to a click.
     ///
     /// Nothing in this app used to change the cursor at all, so custom `.buttonStyle(.plain)`
-    /// controls — tray tabs, menu rows, section headers — gave no sign they were clickable.
+    /// controls — menu rows, section headers — gave no sign they were clickable.
     ///
     /// `.pointerStyle` is macOS 15+ and the deployment target is 14.0, hence the gate. The
     /// fallback uses `set()` rather than `push()`/`pop()` deliberately: a missed exit event would

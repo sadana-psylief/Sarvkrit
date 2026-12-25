@@ -16,7 +16,7 @@ struct PermissionBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.sm) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.Palette.alert)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
@@ -39,7 +39,7 @@ struct PermissionBanner: View {
         .padding(Theme.Space.md)
         .background(
             RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .fill(Color.orange.opacity(0.12))
+                .fill(Theme.Palette.alert.opacity(0.1))
         )
         .accessibilityElement(children: .contain)
     }

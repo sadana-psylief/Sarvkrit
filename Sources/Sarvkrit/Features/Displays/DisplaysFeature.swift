@@ -281,7 +281,11 @@ final class DisplaysFeature: Feature, ObservableObject {
 
     @MainActor
     func trayPanels() -> [TrayPanel] {
-        [TrayPanel(id: "displays", title: "Displays", symbolName: "display.2") {
+        [TrayPanel(id: "displays", title: "Displays", symbolName: "display.2", accessory: LiveValue(source: self) {
+            // With several, no one number is right.
+            guard $0.displays.count == 1, let level = $0.levels[$0.displays[0].id] else { return nil }
+            return MetricFormatting.percent(Double(level) * 100)
+        }) {
             DisplaysPanelView(feature: self)
         }]
     }

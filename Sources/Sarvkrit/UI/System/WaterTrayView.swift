@@ -60,27 +60,12 @@ struct WaterTrayView: View {
         .onReceive(tick) { now = $0 }
     }
 
-    /// "1.1 L of 2 L" beside a meter. Not a `StatRow`: its fixed value column is sized for "42%",
-    /// and "1.25 L of 2 L" or "37.2 fl oz" would be truncated.
     private var progress: some View {
         let consumed = feature.consumedToday
         let goal = feature.goalMilliliters
-        let text = "\(feature.unit.format(consumed)) of \(feature.unit.format(goal))"
-        return HStack(spacing: Theme.Space.md) {
-            Text("Today")
-                .font(.system(size: Theme.Typography.body))
-            MeterBar(value: Double(consumed), ceiling: Double(goal))
-                .frame(maxWidth: .infinity)
-            Text(text)
-                .font(.system(size: Theme.Typography.body, weight: .medium))
-                .monospacedDigit()
-                .lineLimit(1)
-                .fixedSize()
-        }
-        .padding(.horizontal, Theme.Metrics.rowInset)
-        .frame(height: Theme.Metrics.panelRowHeight)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Today, \(text)")
+        return StatRow(title: "Today",
+                       value: "\(feature.unit.format(consumed)) of \(feature.unit.format(goal))",
+                       meter: Double(consumed), ceiling: Double(goal))
     }
 
     /// What the reminder is doing, in a few words. Never a scolding — "behind" is said once, as a

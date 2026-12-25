@@ -30,7 +30,7 @@ final class DesignTokenUsageTests: XCTestCase {
         "Screenshots/TextResultPanel.swift": 1,
         "Screenshots/WindowPickerList.swift": 3,
         "Shelf/ShelfView.swift": 3,
-        "Sound/AudioDeviceTrayView.swift": 2,
+        "Sound/AudioDeviceTrayView.swift": 1,
         "Sound/VolumeMixerTrayView.swift": 1,
         "Studio/StudioEditorView.swift": 1,
         "Studio/StudioInspectors.swift": 1,

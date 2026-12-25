@@ -1,10 +1,10 @@
 import Foundation
 
-/// The four things worth reaching for without opening the menu.
+/// The four tools worth reaching for from anywhere: at the notch, and at the foot of the menu panel.
 ///
 /// Four, and no more. They are the tools that begin with the pointer already moving, and each one
 /// added makes the others slower to find.
-enum NotchAction: String, CaseIterable, Identifiable {
+enum QuickAction: String, CaseIterable, Identifiable {
     case capture
     case record
     case shelf

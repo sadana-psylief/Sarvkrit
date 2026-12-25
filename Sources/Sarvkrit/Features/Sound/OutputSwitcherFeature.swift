@@ -123,7 +123,9 @@ final class OutputSwitcherFeature: Feature, ObservableObject {
     /// panel at all.
     @MainActor
     func trayPanels() -> [TrayPanel] {
-        [TrayPanel(id: "sound", title: "Sound", symbolName: "slider.horizontal.3") {
+        [TrayPanel(id: "sound", title: "Sound", symbolName: "speaker.wave.2", accessory: LiveValue(source: self) { feature in
+            feature.selectable(.output).first { $0.id == feature.current(.output) }?.name
+        }) {
             AudioDeviceTrayView(feature: self)
         }]
     }

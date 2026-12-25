@@ -81,27 +81,9 @@ enum MenuBarIconState: Equatable {
         return minutes >= 1 ? "\(minutes)m" : "<1m"
     }
 
-    /// The line shown in the tray panel's header while something is active.
-    static func statusLine(state: MenuBarIconState, remaining: TimeInterval?) -> String? {
-        let prefix: String
-        switch state {
-        case .idle: return nil
-        case .awake: prefix = "Awake"
-        case .systemSleepDisabled: prefix = "Sleep disabled"
-        case .microphoneMuted: return "Mic muted"
-        case .cameraOn: return "Camera on"
-        case .thirsty: return "Time for water"
-        }
-        guard let countdown = countdownText(remaining: remaining) else { return prefix }
-        return "\(prefix) · \(countdown) left"
-    }
-
     /// Everything shown beside the icon, as the single string the menu bar can actually render.
     ///
-    /// A `MenuBarExtra` label renders exactly one `Image` and one `Text` and drops anything
-    /// further without warning, so Keep Awake's countdown and the System Monitor's live readings
-    /// cannot be two views competing for the space — they are composed here instead. Laid out as
-    /// two `Text`s, only the first would ever appear.
+    /// One string, because the button has one title: Keep Awake's countdown and the monitor's readings.
     ///
     /// The countdown reads first: it belongs to the icon that is currently showing a cup or a bolt.
     ///

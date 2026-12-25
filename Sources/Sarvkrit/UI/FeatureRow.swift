@@ -18,7 +18,7 @@ struct FeatureRow: View {
             symbolName: feature.symbolName,
             title: feature.title,
             caption: isBlocked ? (blockedReason ?? "Needs a permission") : feature.summary,
-            captionColor: isBlocked ? .orange : .secondary,
+            captionColor: isBlocked ? Theme.Palette.alert : Theme.Palette.inkQuiet,
             isHighlighted: isOn && !isBlocked
         ) {
             Toggle("", isOn: $isOn)

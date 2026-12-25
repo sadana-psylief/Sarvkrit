@@ -48,7 +48,7 @@ struct EmojiPicker: View {
     private func section(_ title: String, _ emoji: [String]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: Theme.Typography.section, weight: .semibold))
+                .font(.system(size: Theme.Typography.fine, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .textCase(.uppercase)
             LazyVGrid(columns: columns, spacing: 2) {

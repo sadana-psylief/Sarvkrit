@@ -34,8 +34,8 @@ struct KeepAwakeTrayView: View {
                 symbolName: "laptopcomputer",
                 title: "Keep going with the lid closed",
                 caption: feature.lidClosed
-                    ? "Sleep fully disabled. Mind the power"
-                    : "Needs your password — it changes a system setting",
+                    ? "Sleep is off completely. Mind the battery"
+                    : "Asks for your password",
                 isHighlighted: feature.lidClosedActive
             ) {
                 Toggle("", isOn: Binding(
