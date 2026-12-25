@@ -31,6 +31,17 @@ final class KeepAwakeTurnOffTests: XCTestCase {
         var disabledSleep: Bool { scripts.contains { $0.contains("pmset -a disablesleep 1") } }
     }
 
+    /// What `pmset -g` would say, so nothing here depends on whether this Mac can sleep.
+    private final class Flag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: Bool? = true
+        var isOn: Bool? {
+            get { lock.withLock { value } }
+            set { lock.withLock { value = newValue } }
+        }
+    }
+
+    private let flag = Flag()
     private var suiteName: String!
     private var defaults: UserDefaults!
 
@@ -46,7 +57,9 @@ final class KeepAwakeTurnOffTests: XCTestCase {
     }
 
     private func makeFeature(_ spy: PrivilegedSpy) -> KeepAwakeFeature {
-        KeepAwakeFeature(defaults: defaults, runPrivileged: spy.run)
+        KeepAwakeFeature(
+            defaults: defaults, runPrivileged: spy.run, readFlag: { [flag] in flag.isOn },
+            expiryRecheckDelay: 0.3)
     }
 
     /// Puts the feature in the state the bug report describes: running, lid-closed on, flag ours.
@@ -127,5 +140,130 @@ final class KeepAwakeTurnOffTests: XCTestCase {
         XCTAssertTrue(spy.clearedSleep, "it should still have tried")
         XCTAssertTrue(defaults.bool(forKey: KeepAwakeFeature.weSetFlagKey),
                       "the flag is still set and still ours, so the pane must keep offering to restore it")
+    }
+
+    // MARK: - Changing the duration
+
+    /// The deadline the last script gave the watchdog, in whole seconds.
+    private func watchdogDeadline(_ spy: PrivilegedSpy) throws -> Int {
+        let script = try XCTUnwrap(spy.scripts.last)
+        let match = try XCTUnwrap(script.range(of: "-lt [0-9]{9,}", options: .regularExpression))
+        return try XCTUnwrap(Int(script[match].dropFirst(4)))
+    }
+
+    func testTheWatchdogAndTheTimerShareOneDeadline() throws {
+        let spy = PrivilegedSpy()
+        let feature = makeFeature(spy)
+        feature.duration = .oneHour
+        feature.activate()
+        // Part of the hour goes by before the lid option is switched on.
+        Thread.sleep(forTimeInterval: 1.1)
+        feature.lidClosed = true
+
+        XCTAssertEqual(try watchdogDeadline(spy),
+                       Int(try XCTUnwrap(feature.expiresAt).timeIntervalSince1970))
+    }
+
+    func testWithNoTimerTheWatchdogStopsAtTheCeiling() throws {
+        let spy = PrivilegedSpy()
+        _ = makeRunningWithLidClosed(spy)
+
+        XCTAssertEqual(Double(try watchdogDeadline(spy)),
+                       Date().addingTimeInterval(KeepAwakeDuration.watchdogCeiling).timeIntervalSince1970,
+                       accuracy: 5)
+    }
+
+    func testChangingTheDurationMovesTheWatchdogToo() throws {
+        let spy = PrivilegedSpy()
+        let feature = makeRunningWithLidClosed(spy)
+
+        feature.duration = .thirtyMinutes
+
+        XCTAssertEqual(spy.scripts.count, 2)
+        XCTAssertEqual(feature.duration, .thirtyMinutes)
+        XCTAssertEqual(try watchdogDeadline(spy),
+                       Int(try XCTUnwrap(feature.expiresAt).timeIntervalSince1970))
+    }
+
+    func testRefusingThePasswordKeepsTheOldDurationAndItsDeadline() throws {
+        let spy = PrivilegedSpy()
+        let feature = makeFeature(spy)
+        feature.duration = .oneHour
+        feature.activate()
+        feature.lidClosed = true
+        let before = try XCTUnwrap(feature.expiresAt)
+        spy.succeeds = false
+
+        feature.duration = .fourHours
+        settle()
+
+        XCTAssertEqual(feature.duration, .oneHour)
+        XCTAssertEqual(feature.expiresAt, before)
+        XCTAssertTrue(feature.lidClosed, "the old watchdog is still there, so the option still is too")
+        XCTAssertTrue(defaults.bool(forKey: KeepAwakeFeature.weSetFlagKey))
+    }
+
+    func testAReplacementThatFailedPartwaySwitchesTheOptionOff() {
+        let spy = PrivilegedSpy()
+        let feature = makeRunningWithLidClosed(spy)
+        spy.succeeds = false
+        flag.isOn = false  // The script's own clean-up put sleep back.
+
+        feature.duration = .fourHours
+        settle()
+
+        XCTAssertFalse(feature.lidClosed)
+        XCTAssertEqual(feature.duration, .indefinite)
+    }
+
+    func testChangingTheDurationWithoutTheLidOptionAsksForNothing() {
+        let spy = PrivilegedSpy()
+        let feature = makeFeature(spy)
+        feature.activate()
+
+        feature.duration = .twoHours
+
+        XCTAssertTrue(spy.scripts.isEmpty)
+        XCTAssertEqual(feature.duration, .twoHours)
+        XCTAssertNotNil(feature.expiresAt)
+    }
+
+    func testChangingTheDurationWhileOffAsksForNothing() {
+        let spy = PrivilegedSpy()
+        defaults.set(true, forKey: KeepAwakeFeature.lidClosedKey)
+        let feature = makeFeature(spy)
+
+        feature.duration = .twoHours
+
+        XCTAssertTrue(spy.scripts.isEmpty)
+        XCTAssertEqual(feature.duration, .twoHours)
+        XCTAssertNil(feature.expiresAt)
+    }
+
+    // MARK: - Running out
+
+    func testTheWarningClearsOnceTheWatchdogHasHadTimeToAct() {
+        let spy = PrivilegedSpy()
+        let feature = makeRunningWithLidClosed(spy)
+        settle()
+        XCTAssertTrue(feature.lidClosedActive, "precondition")
+
+        feature.expire()
+        flag.isOn = false  // The watchdog, a few seconds behind the timer.
+        settle(0.8)
+
+        XCTAssertFalse(feature.lidClosedActive)
+        XCTAssertFalse(feature.hasStrandedFlag)
+        XCTAssertFalse(defaults.bool(forKey: KeepAwakeFeature.weSetFlagKey))
+        XCTAssertEqual(spy.scripts.count, 1, "running out must not ask for a password")
+    }
+
+    func testTheRecheckComesAfterTheWatchdogsNextLook() {
+        XCTAssertGreaterThan(KeepAwakeFeature.expiryRecheckDelay, Double(SleepDisableFlag.pollSeconds))
+    }
+
+    /// Lets the state be read in the background and applied on the main queue.
+    private func settle(_ seconds: TimeInterval = 0.2) {
+        RunLoop.main.run(until: Date().addingTimeInterval(seconds))
     }
 }
