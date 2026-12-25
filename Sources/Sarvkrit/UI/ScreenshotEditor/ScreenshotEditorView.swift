@@ -118,7 +118,7 @@ struct ScreenshotEditorView: View {
 
                 HStack(spacing: 6) {
                     Image(systemName: "lineweight")
-                        .font(.system(size: 11))
+                        .font(.system(size: Theme.Typography.caption))
                         .foregroundStyle(.secondary)
                     Slider(value: $model.strokeWidth, in: 2...36) { editing in
                         if !editing { model.applyStyleToSelection() }
@@ -226,7 +226,7 @@ struct ScreenshotEditorView: View {
         return Button { model.tool = tool } label: {
             VStack(spacing: 2) {
                 Image(systemName: tool.symbolName)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: Theme.Typography.body, weight: .medium))
                 Text(tool.title)
                     .font(.system(size: 9, weight: .medium))
                     .lineLimit(1)
@@ -322,7 +322,7 @@ struct ScreenshotEditorView: View {
             // already said "Fit" was two of the same word doing one job.
             Button { model.zoom = nil } label: {
                 Text(zoomLabel)
-                    .font(.system(size: 11).monospacedDigit())
+                    .font(.system(size: Theme.Typography.caption).monospacedDigit())
                     .foregroundStyle(model.zoom == nil ? Color.secondary
                                                        : Color(nsColor: .labelColor))
                     .frame(width: 52)
@@ -337,7 +337,7 @@ struct ScreenshotEditorView: View {
             Spacer()
 
             Text(DimensionReadout.text(for: model.document.contentRect.size))
-                .font(.system(size: 11).monospacedDigit())
+                .font(.system(size: Theme.Typography.caption).monospacedDigit())
                 .foregroundStyle(.secondary)
         }
         .buttonStyle(.plain)

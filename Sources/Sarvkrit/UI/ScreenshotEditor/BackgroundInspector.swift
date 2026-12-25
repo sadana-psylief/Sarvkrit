@@ -176,7 +176,7 @@ struct BackgroundInspector: View {
             }
             Button(action: importWallpaper) {
                 Image(systemName: "plus")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: Theme.Typography.caption, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 30)
@@ -697,7 +697,7 @@ struct MeshColourWell: View {
                     panel.makeKeyAndOrderFront(nil)
                 } label: {
                     Label("Other Colour…", systemImage: "eyedropper.halffull")
-                        .font(.system(size: 12))
+                        .font(.system(size: Theme.Typography.body))
                 }
                 .buttonStyle(.plain)
                 .clickableCursor()

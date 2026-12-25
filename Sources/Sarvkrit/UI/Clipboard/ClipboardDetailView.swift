@@ -130,7 +130,7 @@ struct ClipboardDetailView: View {
         Section {
             ForEach(Array(feature.settings.ignoredBundleIDs).sorted(), id: \.self) { bundleID in
                 HStack {
-                    Text(bundleID).font(.system(size: 12).monospaced())
+                    Text(bundleID).font(.system(size: Theme.Typography.body).monospaced())
                     Spacer()
                     Button {
                         feature.update { $0.ignoredBundleIDs.remove(bundleID) }

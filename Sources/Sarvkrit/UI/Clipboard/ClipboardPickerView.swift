@@ -86,7 +86,7 @@ struct ClipboardPickerView: View {
             TextField(settings.searchMode == .fuzzy ? "Search (fuzzy)" : "Search clipboard",
                       text: $query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 13))
+                .font(.system(size: Theme.Typography.title))
                 .focused($searchFocused)
                 .onSubmit { pasteSelected(asPlainText: false) }
                 .onChange(of: query) { _, _ in selection = 0 }
@@ -181,7 +181,7 @@ private struct ClipboardRow: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(highlighted)
-                    .font(.system(size: 12))
+                    .font(.system(size: Theme.Typography.body))
                     .lineLimit(1)
                     .foregroundStyle(item.isResolvable() ? Color.primary : Color.secondary)
                     .strikethrough(!item.isResolvable())
@@ -191,7 +191,7 @@ private struct ClipboardRow: View {
                 if !subtitle.isEmpty || item.isPinned {
                     HStack(spacing: 4) {
                         if item.isPinned { Image(systemName: "pin.fill").font(.system(size: 8)) }
-                        if !subtitle.isEmpty { Text(subtitle).font(.system(size: 10)) }
+                        if !subtitle.isEmpty { Text(subtitle).font(.system(size: Theme.Typography.fine)) }
                     }
                     .foregroundStyle(.secondary)
                 }
@@ -201,7 +201,7 @@ private struct ClipboardRow: View {
 
             if index < 5 {
                 Text("⌘\(index + 1)")
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.system(size: Theme.Typography.fine, weight: .medium))
                     .foregroundStyle(.secondary)
             }
         }
@@ -257,7 +257,7 @@ private struct ClipboardRow: View {
                        height: ClipboardPickerLayout.iconColumnWidth)
         } else {
             Image(systemName: symbol)
-                .font(.system(size: 13))
+                .font(.system(size: Theme.Typography.title))
                 .frame(width: ClipboardPickerLayout.iconColumnWidth)
                 .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
                 .accessibilityHidden(true)
@@ -274,7 +274,7 @@ private struct ClipboardRow: View {
             guard let lower = AttributedString.Index(range.lowerBound, within: attributed),
                   let upper = AttributedString.Index(range.upperBound, within: attributed)
             else { continue }
-            attributed[lower..<upper].font = .system(size: 12, weight: .bold)
+            attributed[lower..<upper].font = .system(size: Theme.Typography.body, weight: .bold)
         }
         return attributed
     }
@@ -288,7 +288,7 @@ private struct ClipboardRow: View {
             } else {
                 ScrollView {
                     Text(item.searchableText)
-                        .font(.system(size: 12))
+                        .font(.system(size: Theme.Typography.body))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }

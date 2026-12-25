@@ -181,7 +181,7 @@ struct WindowPickerListView: View {
             preview(window)
             VStack(alignment: .leading, spacing: 2) {
                 Text(window.title?.isEmpty == false ? window.title! : "Untitled window")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: Theme.Typography.title, weight: .medium))
                     .lineLimit(1)
                 Text(window.owningAppName ?? "Unknown app")
                     .font(.caption)
@@ -217,6 +217,6 @@ struct WindowPickerListView: View {
         }
         .frame(width: box.width, height: box.height)
         .background(Color.black.opacity(0.18),
-                    in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
     }
 }

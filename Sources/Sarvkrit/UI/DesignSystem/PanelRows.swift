@@ -104,7 +104,7 @@ struct StatTile: View {
         VStack(spacing: 2) {
             HStack(spacing: Theme.Space.xs) {
                 if let symbolName {
-                    Image(systemName: symbolName).font(.system(size: 10))
+                    Image(systemName: symbolName).font(.system(size: Theme.Typography.fine))
                 }
                 Text(label).font(.system(size: Theme.Typography.caption))
             }
@@ -207,7 +207,7 @@ struct FootnoteRow<Trailing: View>: View {
     var body: some View {
         HStack(spacing: Theme.Space.sm) {
             if let symbolName {
-                Image(systemName: symbolName).font(.system(size: 10))
+                Image(systemName: symbolName).font(.system(size: Theme.Typography.fine))
             }
             Text(text).font(.system(size: Theme.Typography.caption))
             Spacer(minLength: Theme.Space.sm)

@@ -100,7 +100,7 @@ struct ColourWell: View {
                 panel.makeKeyAndOrderFront(nil)
             } label: {
                 Label("Other Colour…", systemImage: "eyedropper.halffull")
-                    .font(.system(size: 12))
+                    .font(.system(size: Theme.Typography.body))
             }
             .buttonStyle(.plain)
             .clickableCursor()

@@ -30,7 +30,7 @@ struct ShortcutRecorderView<Owner: ShortcutOwner>: View {
         VStack(alignment: .trailing, spacing: 2) {
             Button(action: toggle) {
                 Text(label)
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .font(.system(size: Theme.Typography.caption, weight: .medium, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(foreground)
                     .frame(minWidth: 74)
@@ -52,7 +52,7 @@ struct ShortcutRecorderView<Owner: ShortcutOwner>: View {
 
             if let refusal {
                 Text(refusal)
-                    .font(.system(size: 10))
+                    .font(.system(size: Theme.Typography.fine))
                     .foregroundStyle(.orange)
                     .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)

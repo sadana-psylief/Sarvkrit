@@ -116,7 +116,7 @@ struct QuickAccessView: View {
                     pill("Save", action: onSave)
                 }
                 Text(dimensions)
-                    .font(.system(size: 11, weight: .medium).monospacedDigit())
+                    .font(.system(size: Theme.Typography.caption, weight: .medium).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.85))
             }
 
@@ -158,7 +158,7 @@ struct QuickAccessView: View {
     private func pill(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: Theme.Typography.title, weight: .semibold))
                 .foregroundStyle(.black.opacity(0.9))
                 .frame(width: 62, height: 28)
                 .background(Color.white.opacity(0.85), in: Capsule())
@@ -171,7 +171,7 @@ struct QuickAccessView: View {
                         _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: Theme.Typography.caption, weight: .semibold))
                 .foregroundStyle(.black.opacity(0.85))
                 .frame(width: 22, height: 22)
                 .background(Color.white.opacity(0.85), in: Circle())

@@ -222,7 +222,7 @@ struct AllInOnePickerView: View {
                     memory.aspectLocked.toggle()
                 } label: {
                     Image(systemName: memory.aspectLocked ? "lock.fill" : "lock.open")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: Theme.Typography.title, weight: .medium))
                         .foregroundStyle(memory.aspectLocked
                                          ? CaptureChrome.Colours.labelStrong
                                          : CaptureChrome.Colours.label)

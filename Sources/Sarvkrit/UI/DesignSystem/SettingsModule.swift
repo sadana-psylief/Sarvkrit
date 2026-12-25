@@ -36,7 +36,7 @@ struct SectionHeader: View {
 
     var body: some View {
         Text(title.uppercased())
-            .font(.system(size: 10, weight: .semibold))
+            .font(.system(size: Theme.Typography.section, weight: .semibold))
             .foregroundStyle(.secondary)
             .kerning(0.5)
             .padding(.horizontal, Theme.Space.xs)

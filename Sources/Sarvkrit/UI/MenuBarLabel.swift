@@ -48,7 +48,7 @@ struct MenuBarLabel: View {
             Image(systemName: state.symbolName)
             if let trailing {
                 Text(trailing)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: Theme.Typography.caption, weight: .medium))
                     // Proportional digits change the item's width on almost every sample, which
                     // shoves every item to the left of this one along with it.
                     .monospacedDigit()

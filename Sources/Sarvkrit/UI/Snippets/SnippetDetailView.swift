@@ -82,9 +82,9 @@ struct SnippetDetailView: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(snippet.trigger.isEmpty ? "(no trigger)" : snippet.trigger)
-                    .font(.system(size: 13, weight: .medium, design: .monospaced))
+                    .font(.system(size: Theme.Typography.title, weight: .medium, design: .monospaced))
                 Text(preview(of: snippet))
-                    .font(.system(size: 11))
+                    .font(.system(size: Theme.Typography.caption))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -104,7 +104,7 @@ struct SnippetDetailView: View {
         .contentShape(Rectangle())
         .onTapGesture { editing = snippet }
         .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                 .fill(selection == snippet.id ? AnyShapeStyle(.selection) : AnyShapeStyle(.clear))
         )
         .clickableCursor()

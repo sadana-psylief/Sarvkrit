@@ -100,7 +100,7 @@ private struct RuleSummaryRow: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(rule.name)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: Theme.Typography.title, weight: .medium))
                 if let problem = rule.validationProblem {
                     Label(problem, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)

@@ -32,7 +32,7 @@ struct CollapsibleHeader: View {
     var body: some View {
         HStack(spacing: Theme.Space.sm) {
             Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: Theme.Typography.section, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .rotationEffect(.degrees(isExpanded ? 90 : 0))
             Text(title)
@@ -49,7 +49,7 @@ struct CollapsibleHeader: View {
         .frame(height: Theme.Metrics.menuRowHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                 .fill(isHovering ? AnyShapeStyle(.selection) : AnyShapeStyle(.clear))
         )
         .contentShape(Rectangle())

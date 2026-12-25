@@ -88,9 +88,9 @@ enum CaptureChrome {
     }
 
     enum Text {
-        static let label = Font.system(size: 13, weight: .regular)
+        static let label = Font.system(size: Theme.Typography.title, weight: .regular)
         static let value = Font.system(size: 14, weight: .regular).monospacedDigit()
-        static let caption = Font.system(size: 12, weight: .regular)
+        static let caption = Font.system(size: Theme.Typography.body, weight: .regular)
     }
 
     /// The shared background for a floating bar: a real blur, a dark wash over it, and a hairline.
