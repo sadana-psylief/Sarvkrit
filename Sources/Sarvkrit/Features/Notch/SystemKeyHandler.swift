@@ -7,8 +7,9 @@ import CoreAudio
 /// volume of their own, goes to macOS untouched, with macOS's own display. The same happens the moment
 /// a change fails, so the worst case is what the Mac did before.
 ///
-/// It has an event tap of its own rather than a place in the shared one. The shared tap carries typing,
-/// and this is the part of Sarvkrit most likely to meet hardware it doesn't expect.
+/// It has an event tap of its own, so if macOS switches this one off for being slow, the features that
+/// handle typing keep theirs. It does not make this free: key presses still pass through here, so
+/// `handle` must stay quick.
 final class SystemKeyHandler: EventTapSubscriber {
     /// On the main thread. The display is nil for the volume, which belongs to no display.
     var onChange: ((NotchPriority.Level, CGDirectDisplayID?) -> Void)?

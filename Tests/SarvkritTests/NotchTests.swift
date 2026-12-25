@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 import SwiftUI
 import XCTest
 @testable import Sarvkrit
@@ -192,6 +193,32 @@ final class SystemKeyTests: XCTestCase {
         guard case .pass = SystemKeyHandler().handle(event: event, type: .keyDown) else {
             return XCTFail("it swallowed a letter")
         }
+    }
+
+    /// Only lets go of the key, which changes no level.
+    func testItTakesTheVolumeKeyOnceItHasLookedAtTheOutput() throws {
+        let canSet = AudioSystem.defaultDevice(.output).map {
+            AudioSystem.isSettable($0, kAudioDevicePropertyVolumeScalar, scope: kAudioObjectPropertyScopeOutput)
+        }
+        try XCTSkipUnless(canSet == true, "needs a sound output with a volume")
+        let release = try XCTUnwrap(NSEvent.otherEvent(
+            with: .systemDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, subtype: 8, data1: 0x0000_0B00, data2: -1)?.cgEvent)
+        let type = try XCTUnwrap(CGEventType(rawValue: 14))
+        let handler = SystemKeyHandler()
+        try XCTSkipUnless(handler.start(), "needs Accessibility access")
+        defer { handler.stop() }
+        let deadline = Date().addingTimeInterval(2)
+        while Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            if case .swallow = handler.handle(event: release, type: type) { return }
+        }
+        XCTFail("it never took the key")
+    }
+
+    func testTheLevelShowsOverFullScreen() {
+        XCTAssertTrue(NotchPriority.appearsOverFullScreen(
+            NotchPriority.Situation(level: .init(kind: .volume, value: 0.5))))
     }
 
     func testWithNoOutputItCanControlTheKeyGoesToMacOS() throws {

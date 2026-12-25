@@ -5,7 +5,7 @@ import os
 /// The `CGEventTap` every feature shares.
 ///
 /// The one exception is `SystemKeyHandler`, which runs a second service of its own while the notch
-/// shows the volume and brightness, so trouble there can't reach the features that handle typing.
+/// shows the volume and brightness, so losing that tap doesn't cost the features here theirs.
 ///
 /// Three things here are load-bearing and easy to get wrong:
 ///
