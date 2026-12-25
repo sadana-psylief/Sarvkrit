@@ -35,7 +35,7 @@ struct TrashCleanupDetailView: View {
             } footer: {
                 Text("This permanently removes items — things in the Trash have nowhere further to go. Every removal is written to the log.")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Palette.alert)
             }
 
             // No `Section(_:content:footer:)` exists — a string title and a footer can't be
@@ -107,7 +107,7 @@ struct TrashCleanupDetailView: View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             Label("Needs Full Disk Access", systemImage: "exclamationmark.triangle.fill")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.Palette.alert)
             // Unlike the Accessibility grant, macOS shows no prompt for this one — the user has to
             // add the app by hand, so saying so is the difference between "broken" and "one step".
             Text("macOS doesn’t ask for this one. Open System Settings, then drag Sarvkrit into the Full Disk Access list or add it with the + button.")

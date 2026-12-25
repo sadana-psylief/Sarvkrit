@@ -26,7 +26,6 @@ enum Theme {
         /// Matches the rounding of Tahoe's grouped form cards.
         static let card: CGFloat = 10
         static let module: CGFloat = 10
-        static let iconTile: CGFloat = 7
         /// Hover and selection fills behind something smaller than a card — a menu row, a tab.
         static let control: CGFloat = 6
         /// Anything fully rounded: status pills, meter bars. Large rather than computed, because
@@ -108,7 +107,7 @@ enum Theme {
         /// A live number sitting beside a meter. Large enough to read at a glance from the menu
         /// bar, small enough that a row stays one line.
         static let metric: CGFloat = 15
-        /// A tile's headline number — a temperature, a wattage.
+        /// The top of a page, and the headline of the menu panel.
         static let stat: CGFloat = 20
     }
 

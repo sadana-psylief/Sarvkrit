@@ -242,6 +242,9 @@ final class SystemMonitorFeature: Feature, ObservableObject {
         AnyView(SystemMonitorDetailView(feature: self))
     }
 
+    @MainActor
+    func makePreview() -> AnyView? { AnyView(MonitorGauges(monitor: self)) }
+
     static let systemPanelID = "system"
 
     /// Four pages, all there whenever the monitor is on. A reading that is switched off is dimmed on its

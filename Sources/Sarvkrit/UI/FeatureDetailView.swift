@@ -2,25 +2,59 @@ import SwiftUI
 
 /// Written once, renders any `Feature`. Adding a feature never touches this file.
 ///
-/// Deliberately observes nothing. It used to hold an `@EnvironmentObject` on `AppState` for the
-/// generic pane's sake, which meant every unrelated AppState change — including a switch in the menu panel
-/// in the other window — re-ran this body and rebuilt whichever custom pane was open. The generic
-/// pane keeps the observation it actually needs; the wrapper doesn't.
+/// Deliberately observes nothing. An `@EnvironmentObject` here would re-run this body on every change to
+/// `AppState`, a switch in the menu panel included, and rebuild whichever page was open. The header and
+/// the generic page each observe what they need.
 struct FeatureDetailView: View {
     let feature: any Feature
 
     var body: some View {
-        // A feature may substitute its own pane when the generic one can't express it — a rules
-        // editor, say. Most features return nil and get the generic one for free.
-        if let custom = feature.makeDetailView() {
-            custom
-                // `makeDetailView` hands back a fresh `AnyView` each call, which erases the view's
-                // static type. Keying on the feature gives SwiftUI something stable to match on.
-                .id(feature.id)
-                .navigationTitle(feature.title)
-        } else {
-            GenericFeatureDetailView(feature: feature)
+        VStack(spacing: 0) {
+            FeatureHeader(feature: feature)
+            // A feature may substitute its own page when the generic one can't express it: a rules
+            // editor, say. Most return nil and get the generic one for free.
+            if let custom = feature.makeDetailView() { custom } else { GenericFeatureDetailView(feature: feature) }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.Palette.paper)
+        // `makeDetailView` hands back a fresh `AnyView` each call, which erases the view's static type.
+        // Keying on the feature gives SwiftUI something stable to match on.
+        .id(feature.id)
+        .navigationTitle(feature.title)
+    }
+}
+
+/// The same top for every page: what it is, in one line, and what it looks like where there is
+/// something to see.
+private struct FeatureHeader: View {
+    let feature: any Feature
+    @EnvironmentObject private var app: AppState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.lg) {
+            HStack(spacing: Theme.Space.md) {
+                Image(systemName: feature.symbolName)
+                    .font(.system(size: Theme.Typography.stat))
+                    .foregroundStyle(app.isEnabled(feature) && !app.isBlocked(feature)
+                                     ? Theme.Palette.live : Theme.Palette.inkQuiet)
+                    .frame(width: Theme.Size.iconTile)
+                    .standardMotion(value: app.isEnabled(feature))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(feature.title)
+                        .font(.system(size: Theme.Typography.stat, weight: .semibold))
+                        .foregroundStyle(Theme.Palette.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(feature.summary)
+                        .font(.system(size: Theme.Typography.body))
+                        .foregroundStyle(Theme.Palette.inkQuiet)
+                }
+            }
+            if let preview = feature.makePreview() { preview }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Theme.Space.xl)
+        .padding(.top, Theme.Space.lg)
     }
 }
 
@@ -33,22 +67,6 @@ private struct GenericFeatureDetailView: View {
     var body: some View {
         Form {
             Section {
-                HStack(spacing: Theme.Space.lg) {
-                    FeatureIconTile(
-                        symbolName: feature.symbolName,
-                        isOn: app.isEnabled(feature) && !app.isBlocked(feature),
-                        size: 44
-                    )
-                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                        Text(feature.title).font(.title2.weight(.semibold))
-                        Text(feature.summary).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.vertical, Theme.Space.sm)
-            }
-
-            Section {
                 Toggle("Enable", isOn: app.binding(for: feature))
                     .disabled(app.isBlocked(feature))
             } footer: {
@@ -57,7 +75,7 @@ private struct GenericFeatureDetailView: View {
                         "Grant \($0.title) below to turn this on."
                     } ?? "Grant the permission below to turn this on.")
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.Palette.alert)
                 }
             }
 
@@ -84,9 +102,8 @@ private struct GenericFeatureDetailView: View {
                         let granted = app.permissions.isGranted(requirement)
                         LabeledContent(requirement.title) {
                             HStack(spacing: Theme.Space.sm) {
-                                Image(systemName: granted
-                                      ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                                    .foregroundStyle(granted ? .green : .orange)
+                                Image(systemName: granted ? "checkmark" : "exclamationmark.circle.fill")
+                                    .foregroundStyle(granted ? Theme.Palette.inkQuiet : Theme.Palette.alert)
                                     .accessibilityHidden(true)
                                 Text(granted ? "Granted" : "Not granted")
                                     .foregroundStyle(.secondary)
@@ -103,6 +120,5 @@ private struct GenericFeatureDetailView: View {
             }
         }
         .formStyle(.grouped)
-        .navigationTitle(feature.title)
     }
 }

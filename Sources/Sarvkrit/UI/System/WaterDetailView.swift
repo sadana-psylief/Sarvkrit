@@ -91,7 +91,7 @@ struct WaterDetailView: View {
                     BarMark(
                         x: .value("Day", day.day, unit: .day),
                         y: .value("Drank", unit.value(of: day.milliliters)))
-                    .foregroundStyle(Color.accentColor.gradient)
+                    .foregroundStyle(Theme.Palette.live)
                 }
                 RuleMark(y: .value("Goal", goal))
                     .lineStyle(SwiftUI.StrokeStyle(lineWidth: 1, dash: [4, 3]))
@@ -152,7 +152,7 @@ struct WaterDetailView: View {
                 Label("The end needs to be after the start. No reminders until it is.",
                       systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Palette.alert)
             }
             Picker("New day starts at", selection: Binding(
                 get: { feature.dayStartHour }, set: { feature.dayStartHour = $0 })) {

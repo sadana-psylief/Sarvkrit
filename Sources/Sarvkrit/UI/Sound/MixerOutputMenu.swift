@@ -39,7 +39,7 @@ struct MixerOutputMenu: View {
                 Image(systemName: route == nil ? "hifispeaker" : "hifispeaker.fill")
                     .font(.system(size: Theme.Typography.caption))
                     .foregroundStyle(route == nil ? AnyShapeStyle(.secondary)
-                                                  : AnyShapeStyle(Color.accentColor))
+                                                  : AnyShapeStyle(Theme.Palette.live))
                     .frame(width: 18)
             } else {
                 Text(title(route: route, available: available))

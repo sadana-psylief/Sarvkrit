@@ -54,6 +54,8 @@ final class NotchFeature: Feature, ObservableObject {
 
     @MainActor
     func makeDetailView() -> AnyView? { AnyView(NotchDetailView(feature: self)) }
+    @MainActor
+    func makePreview() -> AnyView? { AnyView(NotchMoments()) }
 
     func activate() { isActive = true }
     func deactivate() { isActive = false }

@@ -76,7 +76,7 @@ struct WindowDetailView: View {
                     """)
                 if feature.hasUltrawideDisplay && !feature.ultrawideEnabled {
                     Label("An ultrawide display is connected.", systemImage: "sparkles")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.Palette.alert)
                 }
             }
             .font(.caption)

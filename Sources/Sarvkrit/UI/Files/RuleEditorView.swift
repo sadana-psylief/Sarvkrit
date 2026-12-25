@@ -77,7 +77,7 @@ struct RuleEditorView: View {
         LabeledContent("Watch folder") {
             HStack(spacing: Theme.Space.sm) {
                 Text(folderPath ?? "Not chosen")
-                    .foregroundStyle(folderPath == nil ? Color.orange : Color.secondary)
+                    .foregroundStyle(folderPath == nil ? Theme.Palette.alert : Theme.Palette.inkQuiet)
                     .lineLimit(1)
                     .truncationMode(.head)
                 Button("Choose…") { chooseFolder() }
@@ -135,7 +135,7 @@ struct RuleEditorView: View {
             if let problem = draft.validationProblem {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Palette.alert)
             }
             Spacer()
             Button("Cancel") { dismiss() }
@@ -158,7 +158,7 @@ private struct PreviewRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.sm) {
             Image(systemName: matched ? "arrow.right.circle.fill" : "minus.circle")
-                .foregroundStyle(matched ? Color.accentColor : Color.secondary)
+                .foregroundStyle(matched ? Theme.Palette.live : Theme.Palette.inkQuiet)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(report.url.lastPathComponent).font(.caption.weight(.medium))
@@ -347,7 +347,7 @@ private struct DestinationField: View {
         HStack(spacing: Theme.Space.sm) {
             Text(path ?? "Not chosen")
                 .font(.caption)
-                .foregroundStyle(path == nil ? Color.orange : Color.secondary)
+                .foregroundStyle(path == nil ? Theme.Palette.alert : Theme.Palette.inkQuiet)
                 .lineLimit(1)
                 .truncationMode(.head)
             Button("Choose…") { choose() }

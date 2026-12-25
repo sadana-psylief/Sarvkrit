@@ -22,7 +22,7 @@ struct MuteMicrophoneDetailView: View {
                             + "control nor an input level.",
                         systemImage: "exclamationmark.triangle.fill"
                     )
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Palette.alert)
                     .font(.callout)
                 } else {
                     Toggle("Microphone muted", isOn: Binding(

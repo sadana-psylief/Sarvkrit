@@ -25,7 +25,7 @@ struct VolumeMixerDetailView: View {
                             + "change app volumes.",
                         systemImage: "exclamationmark.triangle.fill"
                     )
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Palette.alert)
                     Button("Open System Settings") {
                         app.permissions.openSystemSettings(for: .audioCapture)
                     }

@@ -123,24 +123,14 @@ private struct MenuHeadlineView: View {
 }
 
 private struct MenuGauges: View {
-    @ObservedObject var monitor: SystemMonitorFeature
+    let monitor: SystemMonitorFeature
     let open: () -> Void
 
     var body: some View {
-        let snapshot = monitor.reading.snapshot
-        let memory = snapshot.memory
         Button(action: open) {
-            HStack(spacing: Theme.Space.sm) {
-                RimGauge(fraction: snapshot.cpu?.usage.map { $0 / 100 },
-                         value: snapshot.cpu?.usage.map { "\(Int(min(100, $0).rounded()))" }, label: "CPU %")
-                RimGauge(fraction: memory?.usagePercent.map { $0 / 100 },
-                         value: memory.map { String(format: "%.0f", Double($0.used) / 1_073_741_824) },
-                         label: "Memory GB")
-                RimGauge(fraction: snapshot.cpu?.celsius.map { $0 / 100 },
-                         value: snapshot.cpu?.celsius.map { "\(Int($0.rounded()))°" }, label: "Heat")
-            }
-            .padding(.horizontal, Theme.Metrics.rowInset)
-            .contentShape(Rectangle())
+            MonitorGauges(monitor: monitor)
+                .padding(.horizontal, Theme.Metrics.rowInset)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .clickableCursor()

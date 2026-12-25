@@ -139,6 +139,9 @@ final class KeepAwakeFeature: Feature, ObservableObject {
         AnyView(KeepAwakeDetailView(feature: self))
     }
 
+    @MainActor
+    func makePreview() -> AnyView? { AnyView(KeepAwakePreview(feature: self)) }
+
     /// One of the two pages that stay while their feature is off — see
     /// `Feature.panelIsItsOwnSwitch`, which explains why.
     var panelIsItsOwnSwitch: Bool { true }

@@ -32,18 +32,18 @@ struct PrivacyGuardDetailView: View {
                     feature.isMicrophoneMuted ? "Muted" : "Live",
                     systemImage: feature.isMicrophoneMuted ? "mic.slash.fill" : "mic.fill"
                 )
-                .foregroundStyle(feature.isMicrophoneMuted ? Color.secondary : Color.orange)
+                .foregroundStyle(Theme.Palette.inkQuiet)
             }
             LabeledContent("Camera") {
                 Label(
                     feature.isCameraOn ? "On" : "Off",
                     systemImage: feature.isCameraOn ? "video.fill" : "video.slash"
                 )
-                .foregroundStyle(feature.isCameraOn ? Color.orange : Color.secondary)
+                .foregroundStyle(feature.isCameraOn ? Theme.Palette.alert : Theme.Palette.inkQuiet)
             }
             if feature.isMicrophoneInUse {
                 Label("Something is using the microphone right now", systemImage: "waveform")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Palette.alert)
                     .font(.callout)
             }
         } header: {
@@ -133,7 +133,7 @@ struct PrivacyGuardDetailView: View {
                 ForEach(feature.activity.entries) { entry in
                     LabeledContent(entry.device.title) {
                         Text(describe(entry))
-                            .foregroundStyle(entry.isOngoing ? Color.orange : Color.secondary)
+                            .foregroundStyle(entry.isOngoing ? Theme.Palette.alert : Theme.Palette.inkQuiet)
                             .font(.callout)
                     }
                 }

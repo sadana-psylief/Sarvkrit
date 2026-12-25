@@ -62,6 +62,8 @@ struct GeneralSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .background(Theme.Palette.paper)
         .navigationTitle("Settings")
         .confirmationDialog("Hide the menu bar icon?", isPresented: $confirmHideIcon) {
             Button("Hide Icon") { app.showMenuBarIcon = false }
@@ -110,11 +112,11 @@ struct AboutView: View {
                 LabeledContent("Bundle Identifier", value: Bundle.main.bundleIdentifier ?? "—")
                 LabeledContent("Accessibility") {
                     Text(app.permissions.isTrusted ? "Granted" : "Not granted")
-                        .foregroundStyle(app.permissions.isTrusted ? Color.secondary : Color.orange)
+                        .foregroundStyle(app.permissions.isTrusted ? Theme.Palette.inkQuiet : Theme.Palette.alert)
                 }
                 LabeledContent("Screen Recording") {
                     Text(app.permissions.canCaptureScreen ? "Granted" : "Not granted")
-                        .foregroundStyle(app.permissions.canCaptureScreen ? Color.secondary : Color.orange)
+                        .foregroundStyle(app.permissions.canCaptureScreen ? Theme.Palette.inkQuiet : Theme.Palette.alert)
                 }
                 LabeledContent("Updates") {
                     HStack(spacing: Theme.Space.sm) {
@@ -140,6 +142,8 @@ struct AboutView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .background(Theme.Palette.paper)
         .navigationTitle("About")
     }
 

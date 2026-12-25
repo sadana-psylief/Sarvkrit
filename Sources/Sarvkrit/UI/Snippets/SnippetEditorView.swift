@@ -63,7 +63,7 @@ struct SnippetEditorView: View {
                     if let problem = draft.validationProblem {
                         Label(problem, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.Palette.alert)
                     } else if SnippetPattern.isDynamic(draft.expansion) {
                         Text("Shown as it would expand right now.")
                             .font(.caption)
