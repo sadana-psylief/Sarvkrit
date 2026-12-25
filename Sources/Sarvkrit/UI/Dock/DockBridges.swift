@@ -31,6 +31,10 @@ enum DockBridges {
         AppState.shared.features.compactMap { $0 as? KeepAwakeFeature }.first
     }
 
+    static var water: WaterReminderFeature? {
+        AppState.shared.features.compactMap { $0 as? WaterReminderFeature }.first
+    }
+
     static var outputName: String {
         guard let id = AudioSystem.defaultDevice(.output) else { return "Output" }
         return AudioSystem.devices().first { $0.id == id }?.name ?? "Output"
@@ -45,7 +49,9 @@ enum DockBridges {
 struct DockShelfBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            DockHero(text: "\(DockBridges.shelf?.store.items.count ?? 0)")
+            if let store = DockBridges.shelf?.store {
+                DockWatching(source: store) { DockHero(text: "\($0.items.count)") }
+            }
             DockCaption(text: "Shelf")
         }
         .onDrop(of: [.fileURL, .plainText, .image], isTargeted: nil) { providers in
@@ -61,7 +67,12 @@ struct DockShelfBody: View {
 
 struct DockClipboardBody: View {
     var body: some View {
-        let lines = Array((DockBridges.clipboard?.store.items ?? []).prefix(3))
+        if let store = DockBridges.clipboard?.store {
+            DockWatching(source: store) { lines(Array($0.items.prefix(2))) }
+        }
+    }
+
+    private func lines(_ lines: [ClipboardItem]) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             if lines.isEmpty {
                 DockCaption(text: "Nothing copied")
@@ -71,8 +82,7 @@ struct DockClipboardBody: View {
                     DockBridges.clipboard?.paste(item, asPlainText: false)
                 } label: {
                     Text(item.searchableText)
-                        .font(.system(size: DockTheme.caption))
-                        .foregroundStyle(.white)
+                        .font(.system(size: Theme.Typography.caption))
                         .lineLimit(1)
                 }
                 .buttonStyle(.plain)
@@ -90,15 +100,14 @@ struct DockVolumeBody: View {
                 setMuted(!isMuted)
             } label: {
                 Image(systemName: isMuted ? "speaker.slash" : "speaker.wave.2")
-                    .frame(width: DockTheme.minHit, height: DockTheme.minHit)
+                    .frame(width: DockMetrics.minHit, height: DockMetrics.minHit)
             }
             .buttonStyle(.plain)
-            Slider(value: $level, in: 0...1) { editing in
-                if !editing { apply() }
-            }
-            .onChange(of: level) { _, _ in apply() }
+            // Only a drag sets the volume. Watching `level` would also set it when reading it.
+            Slider(value: Binding(get: { level }, set: { level = $0; apply() }), in: 0...1)
+                .controlSize(.small)
+                .accessibilityLabel("Volume")
         }
-        .foregroundStyle(.white)
         .onAppear { read() }
     }
 
@@ -122,16 +131,18 @@ struct DockVolumeBody: View {
 
 struct DockMicBody: View {
     var body: some View {
+        if let mic = DockBridges.mic { DockWatching(source: mic) { button($0) } }
+    }
+
+    private func button(_ mic: MuteMicrophoneFeature) -> some View {
         let held = DockBridges.privacyHoldsMute
-        Button {
+        return Button {
             guard !held else { return }
-            let muted = DockBridges.mic?.isMuted ?? false
-            DockBridges.mic?.setMuted(!muted)
+            mic.setMuted(!mic.isMuted)
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                Image(systemName: (DockBridges.mic?.isMuted ?? false) ? "mic.slash" : "mic")
-                    .foregroundStyle(.white)
-                DockCaption(text: held ? "Privacy Guard is holding the mute" : "Microphone")
+                Image(systemName: mic.isMuted ? "mic.slash" : "mic")
+                DockCaption(text: held ? "Held by Privacy Guard" : mic.isMuted ? "Muted" : "Microphone")
             }
         }
         .buttonStyle(.plain)
@@ -140,17 +151,25 @@ struct DockMicBody: View {
 
 struct DockBrightnessBody: View {
     var body: some View {
-        let displays = DockBridges.displays?.displays ?? []
-        if displays.isEmpty {
+        if let displays = DockBridges.displays { DockWatching(source: displays) { sliders($0) } }
+    }
+
+    @ViewBuilder
+    private func sliders(_ feature: DisplaysFeature) -> some View {
+        if feature.displays.isEmpty {
             DockCaption(text: "No display")
         } else {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(displays) { display in
-                    Slider(value: Binding(
-                        get: { Double(DockBridges.displays?.levels[display.id] ?? 0.5) },
-                        set: { DockBridges.displays?.setBrightness(Float($0), for: display) }
-                    ), in: 0...1)
-                    .accessibilityLabel(display.name)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(feature.displays.prefix(2)) { display in
+                    HStack(spacing: Theme.Space.sm) {
+                        Image(systemName: "sun.max").font(.system(size: Theme.Typography.body))
+                        Slider(value: Binding(
+                            get: { Double(feature.levels[display.id] ?? 0.5) },
+                            set: { feature.setBrightness(Float($0), for: display) }
+                        ), in: 0...1)
+                        .controlSize(.mini)
+                        .accessibilityLabel(display.name)
+                    }
                 }
             }
         }
@@ -180,7 +199,7 @@ struct DockEmojiFlyout: View {
             ForEach(symbols, id: \.self) { symbol in
                 Button(symbol) { feature.rememberEmoji(symbol) }
                     .buttonStyle(.plain)
-                    .frame(width: DockTheme.minHit, height: DockTheme.minHit)
+                    .frame(width: DockMetrics.minHit, height: DockMetrics.minHit)
             }
         }
     }
@@ -191,34 +210,4 @@ enum DockEmoji {
         ("Smileys", ["😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎", "🤔", "😴", "😭", "😡", "👍", "👎", "👏", "🙏"]),
         ("Marks", ["❤️", "✨", "🔥", "✅", "❌", "⭐", "🎉", "💡", "📌", "📎", "📝", "📅"]),
     ]
-}
-
-enum DockCurrencyCache {
-    struct Table: Codable {
-        var fetchedAt: Date
-        var rates: [String: Double]
-    }
-
-    static func rate(from: String, to: String, cacheURL: URL) -> Double? {
-        guard let data = try? Data(contentsOf: cacheURL),
-              let table = try? JSONDecoder().decode(Table.self, from: data),
-              Date().timeIntervalSince(table.fetchedAt) < 86_400
-        else {
-            refresh(from: from, to: to, cacheURL: cacheURL)
-            return nil
-        }
-        let key = "\(from)->\(to)"
-        return table.rates[key]
-    }
-
-    private static func refresh(from: String, to: String, cacheURL: URL) {
-        guard let url = URL(string: "https://api.frankfurter.app/latest?from=\(from)&to=\(to)") else { return }
-        Task {
-            guard let data = try? await DockNetwork.get(url),
-                  let rate = DockProviders.currencyRate(data, to: to)
-            else { return }
-            let table = Table(fetchedAt: Date(), rates: ["\(from)->\(to)": rate])
-            try? JSONEncoder().encode(table).write(to: cacheURL)
-        }
-    }
 }

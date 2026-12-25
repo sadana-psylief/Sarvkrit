@@ -14,16 +14,14 @@ final class DockFeature: Feature, ObservableObject {
     let title = "Dock"
     let summary = "A second dock of live widgets"
     let details = """
-        A bar of apps, folders and live widgets beside the Mac Dock. It does not replace the Dock \
-        you already have.
+        A bar of apps, folders, files, links and live widgets on any side of the screen. The Mac's own \
+        Dock stays as it is.
 
-        Clock, notes, timers and the widgets that open Sarvkrit's own features stay on this Mac. \
-        Weather, GitHub, Linear and the other connected widgets are the exception: they talk only \
-        to the service you connect, only while that widget is on the dock, and the token stays in \
-        the Keychain. Nothing else Sarvkrit does sends anything anywhere.
+        Most widgets never leave this Mac. Weather, currency and the ones for an online account ask \
+        that service, only while they are on the Dock.
         """
     let symbolName = "dock.rectangle"
-    var shortcutHint: String? { "⌃⌥`" }
+    var shortcutHint: String? { store.document.shortcut.displayString }
     let requirements: Set<Requirement> = []
 
     let store: DockStore
@@ -99,27 +97,23 @@ final class DockFeature: Feature, ObservableObject {
 
     @MainActor
     func trayPanels() -> [TrayPanel] {
-        [TrayPanel(id: "dock", title: "Dock", symbolName: "dock.rectangle") {
+        [TrayPanel(id: "dock", title: "Dock", symbolName: symbolName, accessory: LiveValue(source: store) {
+            $0.document.activeProfile.name
+        }) {
             DockTrayView(feature: self)
         }]
     }
 
-    func toggle() {
-        if isCollapsed {
-            expand()
-        } else {
-            hideDock?()
-        }
-    }
-
     func registerHotkey() {
         let document = store.document
-        hotkey.register(keyCode: document.keyCode, modifiers: document.carbonModifiers) { [weak self] in
-            DispatchQueue.main.async { self?.hotkeyFired() }
+        let status = hotkey.register(keyCode: document.keyCode, modifiers: document.carbonModifiers) { [weak self] in
+            DispatchQueue.main.async { self?.toggle() }
         }
+        HotkeyClash.report(status, shortcut: document.shortcut.displayString, feature: title)
     }
 
-    private func hotkeyFired() {
+    /// Puts the bar away, or brings it back from away or from its line.
+    func toggle() {
         if isCollapsed {
             expand()
             return
@@ -144,12 +138,12 @@ final class DockFeature: Feature, ObservableObject {
         if inside {
             let work = DispatchWorkItem { [weak self] in self?.setCollapsed(false) }
             revealWork = work
-            let delay = reduceMotion ? 0 : DockTheme.revealDelay
+            let delay = reduceMotion ? 0 : DockMetrics.revealDelay
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
         } else if !isEditing {
             let work = DispatchWorkItem { [weak self] in self?.setCollapsed(true) }
             collapseWork = work
-            let delay = reduceMotion ? 0 : DockTheme.hideDelay
+            let delay = reduceMotion ? 0 : DockMetrics.hideDelay
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
         }
     }
@@ -182,6 +176,7 @@ final class DockFeature: Feature, ObservableObject {
     func addWidget(_ kind: DockWidgetKind) {
         let item = DockItem(kind: .widget(DockWidget(kind: kind)))
         store.updateActive { $0.items.append(item) }
+        session?.refreshNow()
         relayout?()
     }
 
@@ -262,6 +257,7 @@ final class DockFeature: Feature, ObservableObject {
     func duplicateActive() {
         var copy = store.document.activeProfile
         copy.id = UUID()
+        copy.items = copy.items.map { DockItem(kind: $0.kind) }
         copy.name = copy.name + " copy"
         store.mutate { document in
             document.profiles.append(copy)
@@ -279,19 +275,17 @@ final class DockFeature: Feature, ObservableObject {
     func deleteActive() -> Bool {
         let document = store.document
         guard document.profiles.count > 1 else { return false }
-        store.mutate { document in
-            document.profiles.removeAll { $0.id == document.activeProfileID }
-        }
+        let id = document.activeProfileID
+        store.mutate { $0.profiles.removeAll { $0.id == id } }
+        session?.refreshNow()
         relayout?()
         return true
     }
 
-    func setShortcut(keyCode: UInt32, modifiers: UInt32) {
-        store.mutate {
-            $0.keyCode = keyCode
-            $0.carbonModifiers = modifiers
-        }
-        registerHotkey()
+    func setShortcut(_ shortcut: WindowShortcut) {
+        store.mutate { $0.shortcut = shortcut }
+        // Only while it is on. A Dock that is off must not hold on to a key.
+        if session != nil { registerHotkey() }
     }
 
     func rememberEmoji(_ emoji: String) {
@@ -316,13 +310,14 @@ final class DockFeature: Feature, ObservableObject {
 
     func togglePomodoro(_ id: UUID) { session?.togglePomodoro(itemID: id) }
     func skipPomodoro(_ id: UUID) { session?.skipPomodoro(itemID: id) }
-    func markWater(_ id: UUID) { session?.markWater(itemID: id) }
     func search(_ query: String, scope: String) { session?.search(query, scope: scope) }
     func toggleMemo() { session?.toggleMemo() }
     func memoURLs() -> [URL] { session?.memoURLs() ?? [] }
     func completeReminder(_ id: String) { session?.completeReminder(id: id) }
     func addReminder(_ title: String) { session?.addReminder(title: title) }
-    func refresh() { session?.refreshNow() }
+    func refresh() { session?.refreshNow(force: true) }
+    /// Asks only for what a changed setting made out of date.
+    func settingsChanged() { session?.refreshNow() }
 
     func moveSelection(_ delta: Int) {
         let items = store.document.activeProfile.items

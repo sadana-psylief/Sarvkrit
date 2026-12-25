@@ -61,7 +61,7 @@ enum DockWidgetKind: String, Codable, CaseIterable, Identifiable {
         case .clock: return "Clock"
         case .worldClock: return "World Clock"
         case .pomodoro: return "Pomodoro"
-        case .water: return "Drink Water"
+        case .water: return "Water"
         case .progress: return "Progress"
         case .notes: return "Notes"
         case .quickNote: return "Quick Note"
@@ -116,7 +116,7 @@ enum DockWidgetKind: String, Codable, CaseIterable, Identifiable {
         case .notes, .quickNote: return "note.text"
         case .search: return "magnifyingglass"
         case .downloads: return "arrow.down.circle"
-        case .appSwitcher: return "square.grid.3x1.fill"
+        case .appSwitcher: return "square.grid.2x2"
         case .shelf: return "tray.full"
         case .clipboard: return "doc.on.clipboard"
         case .screenshots: return "camera.viewfinder"
@@ -179,6 +179,7 @@ enum DockWidgetKind: String, Codable, CaseIterable, Identifiable {
         case .microphone: return "mute-microphone"
         case .brightness: return "displays"
         case .keepAwake: return "keep-awake"
+        case .water: return "water-reminder"
         default: return nil
         }
     }
@@ -193,6 +194,7 @@ enum DockWidgetKind: String, Codable, CaseIterable, Identifiable {
         case "mute-microphone": return "Mute Microphone"
         case "displays": return "Displays"
         case "keep-awake": return "Keep Awake"
+        case "water-reminder": return "Water Reminder"
         default: return nil
         }
     }
@@ -262,8 +264,6 @@ struct DockWidgetConfig: Codable, Equatable, Hashable {
     var goalName: String
     var goalCurrent: Int
     var goalTotal: Int
-    var waterMinutes: Int
-    var waterLastDone: Date?
     var focusMinutes: Int
     var shortBreakMinutes: Int
     var longBreakMinutes: Int
@@ -289,8 +289,6 @@ struct DockWidgetConfig: Codable, Equatable, Hashable {
         goalName: String = "Goal",
         goalCurrent: Int = 0,
         goalTotal: Int = 10,
-        waterMinutes: Int = 60,
-        waterLastDone: Date? = nil,
         focusMinutes: Int = 25,
         shortBreakMinutes: Int = 5,
         longBreakMinutes: Int = 15,
@@ -315,8 +313,6 @@ struct DockWidgetConfig: Codable, Equatable, Hashable {
         self.goalName = goalName
         self.goalCurrent = goalCurrent
         self.goalTotal = goalTotal
-        self.waterMinutes = waterMinutes
-        self.waterLastDone = waterLastDone
         self.focusMinutes = focusMinutes
         self.shortBreakMinutes = shortBreakMinutes
         self.longBreakMinutes = longBreakMinutes
@@ -338,7 +334,6 @@ struct DockWidgetConfig: Codable, Equatable, Hashable {
 
     private enum CodingKeys: String, CodingKey {
         case timezoneID, timezones, note, goalName, goalCurrent, goalTotal
-        case waterMinutes, waterLastDone
         case focusMinutes, shortBreakMinutes, longBreakMinutes
         case pomodoroPhase, pomodoroRemaining, pomodoroRunning, pomodoroEndsAt, pomodoroCount
         case searchScope, repo, city, useLocation
@@ -354,8 +349,6 @@ struct DockWidgetConfig: Codable, Equatable, Hashable {
         goalName = try container.decodeIfPresent(String.self, forKey: .goalName) ?? fallback.goalName
         goalCurrent = try container.decodeIfPresent(Int.self, forKey: .goalCurrent) ?? fallback.goalCurrent
         goalTotal = try container.decodeIfPresent(Int.self, forKey: .goalTotal) ?? fallback.goalTotal
-        waterMinutes = try container.decodeIfPresent(Int.self, forKey: .waterMinutes) ?? fallback.waterMinutes
-        waterLastDone = try container.decodeIfPresent(Date.self, forKey: .waterLastDone)
         focusMinutes = try container.decodeIfPresent(Int.self, forKey: .focusMinutes) ?? fallback.focusMinutes
         shortBreakMinutes = try container.decodeIfPresent(Int.self, forKey: .shortBreakMinutes) ?? fallback.shortBreakMinutes
         longBreakMinutes = try container.decodeIfPresent(Int.self, forKey: .longBreakMinutes) ?? fallback.longBreakMinutes
@@ -383,8 +376,6 @@ struct DockWidgetConfig: Codable, Equatable, Hashable {
         try container.encode(goalName, forKey: .goalName)
         try container.encode(goalCurrent, forKey: .goalCurrent)
         try container.encode(goalTotal, forKey: .goalTotal)
-        try container.encode(waterMinutes, forKey: .waterMinutes)
-        try container.encodeIfPresent(waterLastDone, forKey: .waterLastDone)
         try container.encode(focusMinutes, forKey: .focusMinutes)
         try container.encode(shortBreakMinutes, forKey: .shortBreakMinutes)
         try container.encode(longBreakMinutes, forKey: .longBreakMinutes)
@@ -471,7 +462,7 @@ struct DockProfile: Codable, Equatable, Hashable, Identifiable {
         items: [DockItem],
         edge: DockEdge = .bottom,
         size: DockSize = .regular,
-        corner: DockCornerStyle = .pill,
+        corner: DockCornerStyle = .rounded,
         display: DockDisplayChoice = .menuBar,
         namedDisplayID: String? = nil,
         aboveWindows: Bool = true,
@@ -509,7 +500,7 @@ struct DockProfile: Codable, Equatable, Hashable, Identifiable {
         items = Self.decodeItems(from: container)
         edge = try container.decodeIfPresent(DockEdge.self, forKey: .edge) ?? .bottom
         size = try container.decodeIfPresent(DockSize.self, forKey: .size) ?? .regular
-        corner = try container.decodeIfPresent(DockCornerStyle.self, forKey: .corner) ?? .pill
+        corner = try container.decodeIfPresent(DockCornerStyle.self, forKey: .corner) ?? .rounded
         display = try container.decodeIfPresent(DockDisplayChoice.self, forKey: .display) ?? .menuBar
         namedDisplayID = try container.decodeIfPresent(String.self, forKey: .namedDisplayID)
         aboveWindows = try container.decodeIfPresent(Bool.self, forKey: .aboveWindows) ?? true
@@ -660,23 +651,21 @@ struct DockDocument: Codable, Equatable {
     }
 }
 
-enum DockShortcutDisplay {
-    static func string(keyCode: UInt32, carbonModifiers: UInt32) -> String {
-        var result = ""
-        if carbonModifiers & UInt32(controlKey) != 0 { result += "⌃" }
-        if carbonModifiers & UInt32(optionKey) != 0 { result += "⌥" }
-        if carbonModifiers & UInt32(shiftKey) != 0 { result += "⇧" }
-        if carbonModifiers & UInt32(cmdKey) != 0 { result += "⌘" }
-        if keyCode == 50 { return result + "`" }
-        return result + WindowShortcut.keyName(Int64(keyCode))
+extension DockDocument {
+    static var defaultShortcut: WindowShortcut {
+        WindowShortcut(keyCode: Int64(defaultKeyCode), modifiers: CarbonModifiers.toEventFlags(defaultModifiers))
     }
 
-    static func carbon(from flags: NSEvent.ModifierFlags) -> UInt32 {
-        var mask: UInt32 = 0
-        if flags.contains(.command) { mask |= UInt32(cmdKey) }
-        if flags.contains(.shift) { mask |= UInt32(shiftKey) }
-        if flags.contains(.option) { mask |= UInt32(optionKey) }
-        if flags.contains(.control) { mask |= UInt32(controlKey) }
-        return mask
+    var shortcut: WindowShortcut {
+        get { WindowShortcut(keyCode: Int64(keyCode), modifiers: CarbonModifiers.toEventFlags(carbonModifiers)) }
+        set {
+            keyCode = UInt32(newValue.keyCode)
+            carbonModifiers = CarbonModifiers.from(newValue.flags)
+        }
     }
+}
+
+enum DockShortcutAction: ShortcutOwner {
+    case toggle
+    var shortcutTitle: String { "Dock" }
 }

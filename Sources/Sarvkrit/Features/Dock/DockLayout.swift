@@ -131,9 +131,12 @@ enum DockLayout {
         }?.0 ?? .bottom
     }
 
-    /// Centered on an edge, `DockTheme.inset` in from the usable frame.
-    static func origin(edge: DockEdge, barSize: CGSize, visibleFrame: CGRect) -> CGPoint {
-        let inset = DockTheme.inset
+    /// Centered on an edge, `DockMetrics.inset` in from the usable frame.
+    ///
+    /// - Parameter notchRoom: how far down the notch opens by itself. A bar along the top starts below
+    ///   that, so nothing comes down over it unless you point at the notch.
+    static func origin(edge: DockEdge, barSize: CGSize, visibleFrame: CGRect, notchRoom: CGFloat = 0) -> CGPoint {
+        let inset = DockMetrics.inset
         switch edge {
         case .bottom:
             return CGPoint(
@@ -143,7 +146,7 @@ enum DockLayout {
         case .top:
             return CGPoint(
                 x: visibleFrame.midX - barSize.width / 2,
-                y: visibleFrame.maxY - inset - barSize.height
+                y: visibleFrame.maxY - inset - max(0, notchRoom) - barSize.height
             )
         case .left:
             return CGPoint(
@@ -166,18 +169,18 @@ enum DockLayout {
     static func plateWidth(for kind: DockWidgetKind) -> CGFloat {
         switch kind {
         case .search:
-            return DockTheme.searchWidth
+            return DockMetrics.searchWidth
         case .worldClock, .nowPlaying, .quickNote, .converter, .calendar, .reminders, .clipboard:
-            return DockTheme.plateWide
+            return DockMetrics.plateWide
         case .editDock, .keepAwake, .emoji, .colorPicker, .voiceMemo, .mail, .downloads,
              .cpu, .memory, .battery, .network, .microphone, .output:
-            return DockTheme.plateCompact
+            return DockMetrics.plateCompact
         case .clock, .water, .progress, .notes, .pomodoro, .volume, .brightness, .photos,
              .weather, .shelf, .screenshots, .appSwitcher,
              .githubNotifications, .githubReviews, .githubIssues, .githubStars,
              .linearIssues, .linearCycle, .shopifyOrders, .shopifyRevenue,
              .resendEmails, .dubClicks, .polarRevenue, .plausibleVisitors, .datafastVisitors:
-            return DockTheme.plateRegular
+            return DockMetrics.plateRegular
         }
     }
 
@@ -185,33 +188,68 @@ enum DockLayout {
     static func itemExtent(_ item: DockItem, size: DockSize) -> CGFloat {
         switch item.kind {
         case .separator:
-            return DockTheme.separatorBreadth + DockTheme.separatorMargin * 2
+            return DockMetrics.separatorBreadth + DockMetrics.separatorMargin * 2
         case .app:
             return size.icon
         case .folder:
             return size.icon + 8
         case .file, .bookmark:
-            return DockTheme.plateRegular
+            return DockMetrics.plateRegular
         case .widget(let widget):
-            if widget.kind == .appSwitcher { return size.icon * 6 + DockTheme.gap * 5 }
+            if widget.kind == .appSwitcher { return size.icon * 6 + DockMetrics.gap * 5 }
             return plateWidth(for: widget.kind)
         }
     }
 
-    static func contentExtent(items: [DockItem], size: DockSize) -> CGFloat {
-        guard !items.isEmpty else { return DockTheme.padding * 2 }
-        let sum = items.reduce(CGFloat(0)) { $0 + itemExtent($1, size: size) }
-        let gaps = DockTheme.gap * CGFloat(items.count - 1)
-        return sum + gaps + DockTheme.padding * 2
+    /// Items keep their shape in an upright bar, so there they are as long as they are tall.
+    static func itemHeight(_ item: DockItem, size: DockSize) -> CGFloat {
+        if case .separator = item.kind { return DockMetrics.separatorBreadth + DockMetrics.separatorMargin * 2 }
+        return size.content - DockMetrics.padding * 2
+    }
+
+    static func contentExtent(items: [DockItem], size: DockSize, upright: Bool = false) -> CGFloat {
+        guard !items.isEmpty else { return DockMetrics.padding * 2 }
+        let sum = items.reduce(CGFloat(0)) { $0 + (upright ? itemHeight($1, size: size) : itemExtent($1, size: size)) }
+        let gaps = DockMetrics.gap * CGFloat(items.count - 1)
+        return sum + gaps + DockMetrics.padding * 2
+    }
+
+    /// What is left of a hidden bar, with room round the line to point at.
+    static func lineSize(bar: CGSize, edge: DockEdge) -> CGSize {
+        edge.isVertical ? CGSize(width: DockMetrics.lineWindow, height: bar.height)
+                        : CGSize(width: bar.width, height: DockMetrics.lineWindow)
+    }
+
+    /// Beside the bar, towards the middle of the screen, and never off it.
+    static func libraryOrigin(size: CGSize, bar: CGRect, edge: DockEdge, visibleFrame: CGRect) -> CGPoint {
+        let gap = DockMetrics.inset
+        var origin = CGPoint(x: bar.midX - size.width / 2, y: bar.midY - size.height / 2)
+        switch edge {
+        case .bottom: origin.y = bar.maxY + gap
+        case .top: origin.y = bar.minY - gap - size.height
+        case .left: origin.x = bar.maxX + gap
+        case .right: origin.x = bar.minX - gap - size.width
+        }
+        origin.x = max(visibleFrame.minX + gap, min(origin.x, visibleFrame.maxX - gap - size.width))
+        origin.y = max(visibleFrame.minY + gap, min(origin.y, visibleFrame.maxY - gap - size.height))
+        return origin
+    }
+
+    /// A hairline sets a widget apart from what is beside it. App icons stand apart by themselves.
+    static func needsDivider(before item: DockItem, in items: [DockItem]) -> Bool {
+        guard let index = items.firstIndex(of: item), index > 0 else { return false }
+        let pair = [items[index - 1].kind, item.kind]
+        if pair.contains(.separator) { return false }
+        return pair.contains { if case .widget = $0 { return true } else { return false } }
     }
 
     static func thickness(size: DockSize, showNames: Bool) -> CGFloat {
-        size.content + (showNames ? DockTheme.namesExtra : 0)
+        size.content + (showNames ? DockMetrics.namesExtra : 0)
     }
 
     static func rowCount(profile: DockProfile, visibleExtent: CGFloat) -> Int {
         let length = contentExtent(items: profile.items, size: profile.size)
-        guard profile.stackRows, shouldScroll(contentExtent: length, visibleExtent: visibleExtent) else {
+        guard profile.stackRows, !profile.edge.isVertical, shouldScroll(contentExtent: length, visibleExtent: visibleExtent) else {
             return 1
         }
         return 2
@@ -219,20 +257,24 @@ enum DockLayout {
 
     static func fittedSize(profile: DockProfile, visibleFrame: CGRect) -> CGSize {
         let visibleExtent = profile.edge.isVertical ? visibleFrame.height : visibleFrame.width
+        let limit = visibleExtent - 32
+        if profile.edge.isVertical {
+            // As wide as the widest thing in it. A bar as thin as the flat one would cut every widget off.
+            let widest = profile.items.map { itemExtent($0, size: profile.size) }.max() ?? 0
+            let width = max(profile.size.content, widest + DockMetrics.padding * 2)
+            let length = contentExtent(items: profile.items, size: profile.size, upright: true)
+            return CGSize(width: width, height: min(max(length, profile.size.content), limit))
+        }
         let rows = rowCount(profile: profile, visibleExtent: visibleExtent)
         let thick = thickness(size: profile.size, showNames: profile.showNames)
         let length = contentExtent(items: profile.items, size: profile.size)
-        let stackedLength = rows == 2 ? (length + DockTheme.gap) / 2 + DockTheme.padding : length
-        let limit = max(thick, visibleExtent - 32)
-        let fittedLength = min(max(stackedLength, thick), limit)
-        let fittedThick = rows == 2 ? thick * 2 + DockTheme.gap : thick
-        if profile.edge.isVertical {
-            return CGSize(width: fittedThick, height: fittedLength)
-        }
+        let stackedLength = rows == 2 ? (length + DockMetrics.gap) / 2 + DockMetrics.padding : length
+        let fittedLength = min(max(stackedLength, thick), max(thick, limit))
+        let fittedThick = rows == 2 ? thick * 2 + DockMetrics.gap : thick
         return CGSize(width: fittedLength, height: fittedThick)
     }
 
     static func cornerRadius(style: DockCornerStyle, thickness: CGFloat) -> CGFloat {
-        style == .pill ? thickness / 2 : DockTheme.roundedCorner
+        style == .pill ? thickness / 2 : Theme.Radius.sheet
     }
 }

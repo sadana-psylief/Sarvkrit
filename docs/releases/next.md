@@ -21,6 +21,10 @@ It is only ever as wide as the notch, so it never covers your menu bar icons. On
 
 It opens on what is happening now, with a named row for everything you've switched on. The row of unlabelled icons is gone. Every switch is under **Features**.
 
+## The Dock
+
+A bar of apps, files and live widgets for any side of the screen, beside the Mac's own Dock. It has a focus timer, notes, readings, calendar, weather and more, and it can shrink to a thin line when you aren't using it. **It is off until you switch it on**, under Dock in Settings.
+
 ## Everything else
 
 - One look for settings, the menu panel, the capture tools and both editors, in light and dark mode.

@@ -17,10 +17,14 @@ final class DockController: NSObject {
     private var panel: DockPanel?
     private var library: NSPanel?
     private var feature: DockFeature?
-    private var collapsed = false
+    private var isNotchOn: () -> Bool = { false }
 
-    func configure(feature: DockFeature) {
+    func configure(feature: DockFeature, isNotchOn: @escaping () -> Bool) {
         self.feature = feature
+        self.isNotchOn = isNotchOn
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.applyFrame(animated: false) } }
         feature.relayout = { [weak self] in self?.applyFrame(animated: true) }
         feature.showDock = { [weak self] in self?.show() }
         feature.hideDock = { [weak self] in self?.hide() }
@@ -29,73 +33,58 @@ final class DockController: NSObject {
 
     func show() {
         guard let feature else { return }
-        let panel = self.panel ?? makePanel()
-        self.panel = panel
-        if panel.contentView == nil || !panel.isVisible {
-            panel.contentView = NSHostingView(rootView: DockView(feature: feature, store: feature.store))
+        if panel == nil {
+            let panel = makePanel()
+            panel.host(DockView(feature: feature, store: feature.store))
+            self.panel = panel
         }
         applyFrame(animated: false)
-        panel.level = feature.store.document.activeProfile.aboveWindows ? .floating : .normal
-        panel.orderFrontRegardless()
+        panel?.orderFrontRegardless()
     }
 
     func hide() {
         panel?.orderOut(nil)
-        library?.orderOut(nil)
+        hideLibrary()
     }
 
-    func toggleLibrary() {
+    func showLibrary() {
         guard let feature else { return }
-        if library?.isVisible == true {
-            library?.orderOut(nil)
-            return
+        if library == nil {
+            let library = makeLibrary()
+            library.host(DockLibraryView(feature: feature) { [weak self] in self?.library?.close() })
+            library.delegate = self
+            self.library = library
         }
-        let library = self.library ?? makeLibrary()
-        self.library = library
-        library.contentView = NSHostingView(rootView: DockLibraryView(feature: feature) {
-            library.orderOut(nil)
-        })
-        library.setContentSize(CGSize(width: DockTheme.libraryWidth, height: DockTheme.libraryHeight))
-        if let panel, let screen = panel.screen ?? NSScreen.main {
-            var origin = panel.frame.origin
-            origin.y = panel.frame.maxY + 8
-            if origin.y + DockTheme.libraryHeight > screen.visibleFrame.maxY {
-                origin.y = panel.frame.minY - DockTheme.libraryHeight - 8
-            }
-            library.setFrameOrigin(origin)
+        if let panel, let library, let screen = panel.screen ?? NSScreen.main {
+            library.setFrameOrigin(DockLayout.libraryOrigin(
+                size: library.frame.size, bar: panel.frame, edge: feature.store.document.activeProfile.edge,
+                visibleFrame: screen.visibleFrame))
         }
-        library.orderFrontRegardless()
+        library?.orderFrontRegardless()
     }
+
+    func hideLibrary() { library?.close() }
 
     private func applyFrame(animated: Bool) {
         guard let feature, let panel else { return }
         let profile = feature.store.document.activeProfile
-        let screen = screen(for: profile) ?? NSScreen.main
-        guard let screen else { return }
-        collapsed = feature.isCollapsed && profile.autoHide
-        let full = DockLayout.fittedSize(profile: profile, visibleFrame: screen.visibleFrame)
-        let size = collapsed
-            ? stripSize(full: full, edge: profile.edge)
-            : full
-        let origin = DockLayout.origin(edge: profile.edge, barSize: size, visibleFrame: screen.visibleFrame)
+        guard let screen = screen(for: profile) ?? NSScreen.main else { return }
+        let visible = screen.visibleFrame
+        let full = DockLayout.fittedSize(profile: profile, visibleFrame: visible)
+        let collapsed = feature.isCollapsed && profile.autoHide
+        let size = collapsed ? DockLayout.lineSize(bar: full, edge: profile.edge) : full
+        let origin = DockLayout.origin(edge: profile.edge, barSize: size, visibleFrame: visible,
+                                       notchRoom: isNotchOn() && screen.safeAreaInsets.top > 0 ? NotchLedge.oneRow : 0)
         let frame = CGRect(origin: origin, size: size)
-        let duration = feature.isCollapsed ? DockTheme.revealDelay : Theme.Motion.panelResizeDuration
         if animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = duration
+                context.duration = collapsed ? Theme.Motion.rimCloseDuration : Theme.Motion.panelResizeDuration
                 panel.animator().setFrame(frame, display: true)
             }
         } else {
             panel.setFrame(frame, display: true)
         }
         panel.level = profile.aboveWindows ? .floating : .normal
-    }
-
-    private func stripSize(full: CGSize, edge: DockEdge) -> CGSize {
-        if edge.isVertical {
-            return CGSize(width: DockTheme.stripThickness, height: full.height)
-        }
-        return CGSize(width: full.width, height: DockTheme.stripThickness)
     }
 
     private func screen(for profile: DockProfile) -> NSScreen? {
@@ -131,12 +120,13 @@ final class DockController: NSObject {
 
     private func makeLibrary() -> NSPanel {
         let panel = NSPanel(
-            contentRect: CGRect(x: 0, y: 0, width: DockTheme.libraryWidth, height: DockTheme.libraryHeight),
+            contentRect: CGRect(origin: .zero, size: DockMetrics.library),
             styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
-        panel.title = "Widgets"
+        panel.title = "Add to the Dock"
+        panel.titlebarAppearsTransparent = true
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false
         panel.level = .floating
@@ -144,6 +134,11 @@ final class DockController: NSObject {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         return panel
     }
+}
+
+extension DockController: NSWindowDelegate {
+    /// However it was closed. Left in edit mode, a bar that hides itself would stop doing so.
+    func windowWillClose(_ notification: Notification) { feature?.endEditing() }
 }
 
 enum DockScreens {

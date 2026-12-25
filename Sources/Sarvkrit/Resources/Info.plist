@@ -75,6 +75,10 @@
 	<string>Sarvkrit</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>Sarvkrit shows today’s events on the Dock. They stay on this Mac.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Sarvkrit shows today’s events on the Dock. They stay on this Mac.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Sarvkrit shows reminders that are due on the Dock, and can mark one complete when you click it.</string>
 	<key>NSRemindersUsageDescription</key>
 	<string>Sarvkrit shows reminders that are due on the Dock, and can mark one complete when you click it.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

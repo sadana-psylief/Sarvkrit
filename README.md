@@ -4,7 +4,7 @@ The things macOS does differently than you'd expect — fixed. A menu bar app.
 
 ![Three notches side by side. A marigold line round the first shows Keep Awake with 1 hour 12 minutes left; a red line round the second shows a recording at 2:24 with pause and stop; the third says Drop to keep it here.](docs/images/notch.png)
 
-Thirty features, each an independent toggle you can turn on or off at any time. Nothing runs
+Thirty-one features, each an independent toggle you can turn on or off at any time. Nothing runs
 unless you switch it on, and turning something off stops it immediately.
 
 ```
@@ -419,6 +419,20 @@ so it never covers your menu bar icons. On a display without a notch, the line s
 menu bar, and a recording keeps its usual floating controls. It never appears in your screenshots or
 recordings, and Keep Awake's line stays hidden in full screen. Off until you switch it on.
 
+#### Dock
+
+A bar of apps, folders, files, links and live widgets, on any side of any screen. The Mac's own Dock
+stays as it is. Drop things on it to add them, and pick widgets from its library: clocks, a focus
+timer, notes, the readings and controls of Sarvkrit's other features, your calendar and reminders,
+weather, and counts from GitHub, Linear, Shopify and a few more.
+
+Keep several arrangements as **profiles** and switch between them from the menu bar. Left to hide by
+itself, the bar becomes a thin line, marigold while a timer or a voice memo is running. Along the top
+of a Mac with a notch, it leaves room for the [Notch](#notch) to open.
+
+It asks for nothing until you add a widget that needs it: Calendar, Reminders, Photos, Location, or
+Automation for the unread count in Mail. See [Privacy](#the-docks-online-widgets) for which ones go online.
+
 #### Water Reminder
 
 Keeps count of what you drink and reminds you when you fall behind. The reminders are paced toward a
@@ -709,9 +723,9 @@ two separate grants.
 Clipboard history and the water log are kept on your Mac, in
 `~/Library/Application Support/Sarvkrit/`. They are never uploaded anywhere.
 
-**Two things reach the network: the AI actions, and an update check once a day**, which can carry an
-anonymous count. The AI actions do nothing until you set them up, and you can switch off the count,
-or the whole check.
+**Three things reach the network: the AI actions, the Dock's online widgets, and an update check once a
+day**, which can carry an anonymous count. The first two do nothing until you set them up, and you can
+switch off the count, or the whole check.
 
 ### The daily count
 
@@ -757,6 +771,21 @@ It does not include your clipboard history, earlier questions or answers, or the
 were in. What the service does with your text is up to its own terms, and OpenRouter passes it on to
 a company that runs the model. All of this code lives in `Sources/Sarvkrit/Features/AI/`.
 
+### The Dock's online widgets
+
+Each asks its own service, only while it is on the Dock and the Dock is on, at most every five minutes
+unless you press **Refresh**:
+
+- **Weather** sends the city you typed, or your location if you chose that, to
+  [Open-Meteo](https://open-meteo.com).
+- **Converter**, set to money, asks [Frankfurter](https://frankfurter.dev) for the rate between the two
+  currencies, once a day. The amount isn't sent.
+- **GitHub, Linear, Shopify, Resend, Dub, Polar, Plausible and DataFast** get the key you saved for
+  them, and nothing else about you. Keys are kept in the Keychain and are never in a settings backup.
+
+Everything else on the Dock, including notes, voice memos, calendar, reminders and photos, stays on
+your Mac.
+
 ### The update check
 
 **This one is deliberately not part of the app.** Sarvkrit ships a launchd job that asks
@@ -769,7 +798,8 @@ It is a separate job rather than code inside the app for a reason you can act on
 (`Sarvkrit.app/Contents/Resources/check-for-update.sh`, a short shell script), you can see
 it listed under **System Settings → General → Login Items → Allow in the Background**, and you can
 switch it off there or in **Settings → General** without giving up anything else the app does.
-With it off, and no AI service set up, Sarvkrit makes no network requests whatsoever.
+With it off, no AI service set up and no online widget on the Dock, Sarvkrit makes no network requests
+whatsoever.
 
 Sarvkrit never installs an update itself. When a newer version exists it says so and shows you the
 command to run.

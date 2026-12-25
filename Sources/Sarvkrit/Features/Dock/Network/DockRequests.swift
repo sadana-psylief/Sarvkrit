@@ -12,7 +12,7 @@ enum DockRequests {
         case .linear:
             return try await linear(credential.token, query: "{ viewer { id } }")
         case .shopify:
-            let shop = credential.shopDomain ?? ""
+            guard let shop = shopHost(credential.shopDomain) else { throw URLError(.badURL) }
             return try await DockNetwork.get(
                 URL(string: "https://\(shop)/admin/api/2024-10/shop.json")!,
                 headers: ["X-Shopify-Access-Token": credential.token]
@@ -59,8 +59,7 @@ enum DockRequests {
             let data = try await DockNetwork.get(url, headers: github(credential.token))
             return DockProviders.githubCount(data, caption: "Assigned") ?? DockProviderResult(value: "—", caption: "Assigned")
         case .githubStars:
-            let name = repo.trimmingCharacters(in: .whitespaces)
-            guard name.contains("/") else { return DockProviderResult(value: "—", caption: "Set a repo") }
+            guard let name = repository(repo) else { return DockProviderResult(value: "—", caption: "Set a repo") }
             let data = try await DockNetwork.get(URL(string: "https://api.github.com/repos/\(name)")!, headers: github(credential.token))
             return DockProviders.githubStars(data) ?? DockProviderResult(value: "—", caption: name)
         case .linearIssues:
@@ -70,7 +69,9 @@ enum DockRequests {
             let data = try await linear(credential.token, query: "{ cycles(filter: { isActive: { eq: true } }) { nodes { progress } } }")
             return DockProviders.linearCycle(data) ?? DockProviderResult(value: "—", caption: "This cycle")
         case .shopifyOrders, .shopifyRevenue:
-            let shop = credential.shopDomain ?? ""
+            guard let shop = shopHost(credential.shopDomain) else {
+                return DockProviderResult(value: "—", caption: "Check the address")
+            }
             let start = ISO8601DateFormatter().string(from: Calendar.current.startOfDay(for: Date()))
             let url = URL(string: "https://\(shop)/admin/api/2024-10/orders.json?status=any&created_at_min=\(start)&fields=id,total_price")!
             let data = try await DockNetwork.get(url, headers: ["X-Shopify-Access-Token": credential.token])
@@ -100,6 +101,23 @@ enum DockRequests {
         default:
             return DockProviderResult(value: "—", caption: "")
         }
+    }
+
+    /// The shop's own address, or nil. The key goes to whatever this returns, so nothing but a Shopify
+    /// address will do, however it was typed.
+    static func shopHost(_ typed: String?) -> String? {
+        var host = (typed ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        for scheme in ["https://", "http://"] where host.hasPrefix(scheme) { host.removeFirst(scheme.count) }
+        host = String(host.prefix { $0 != "/" })
+        if !host.contains(".") { host += ".myshopify.com" }
+        let isShop = host.range(of: "^[a-z0-9][a-z0-9-]*\\.myshopify\\.com$", options: .regularExpression) != nil
+        return isShop ? host : nil
+    }
+
+    /// "owner/name", or nil.
+    static func repository(_ typed: String) -> String? {
+        let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.range(of: "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", options: .regularExpression) != nil ? name : nil
     }
 
     private static func github(_ token: String) -> [String: String] {

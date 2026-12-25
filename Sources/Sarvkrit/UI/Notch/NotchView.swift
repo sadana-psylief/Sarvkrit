@@ -204,6 +204,8 @@ struct NotchLedge: View {
     let ledge: NotchPriority.Ledge
 
     private static let rowHeight: CGFloat = 36
+    /// How far down it comes without being asked. Pointing at it can bring more.
+    static let oneRow = rowHeight + NotchGeometry.margin
     private static let actionsHeight: CGFloat = 52
 
     @MainActor

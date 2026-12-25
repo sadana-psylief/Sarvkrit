@@ -1,54 +1,35 @@
 import AppKit
 import SwiftUI
 
-struct DockVisualEffect: NSViewRepresentable {
-    var material: NSVisualEffectView.Material = .hudWindow
-
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = material
-        view.blendingMode = .behindWindow
-        view.state = .active
-        return view
-    }
-
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {
-        view.material = material
-    }
-}
-
+/// The bar's surface: the warm dark that everything floating over the desktop shares.
+///
+/// A picture or a tint goes under it, so the words on top read the same whatever is chosen.
 struct DockBarBackground: View {
     var profile: DockProfile
-    var thickness: CGFloat
     var wallpaperURL: URL?
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        let shape = RoundedRectangle(
-            cornerRadius: DockLayout.cornerRadius(style: profile.corner, thickness: thickness),
-            style: .continuous
-        )
-        shape
-            .fill(Color.clear)
-            .background {
-                ZStack {
-                    if reduceTransparency {
-                        DockTheme.opaqueBar
-                    } else {
-                        DockVisualEffect()
-                        wallpaper
-                        if let hue = profile.tintHue {
-                            Color(hue: hue, saturation: 0.55, brightness: 0.45).opacity(0.12)
-                        }
-                    }
-                }
+        let radius = DockLayout.cornerRadius(style: profile.corner, thickness: profile.size.content)
+        let shape = RoundedRectangle(cornerRadius: radius,
+                                     // At half the height a continuous corner is drawn with a stray line at each end.
+                                     style: profile.corner == .pill ? .circular : .continuous)
+        ZStack {
+            if reduceTransparency {
+                Theme.Palette.paper
+            } else {
+                VisualEffectBackground()
+                wallpaper
+                if let hue = profile.tintHue { Color(hue: hue, saturation: 0.55, brightness: 0.45).opacity(0.4) }
+                CaptureChrome.Colours.surface.opacity(isPlain ? 1 : 0.7)
             }
-            .clipShape(shape)
-            .overlay(shape.stroke(stroke, lineWidth: 1))
-            .shadow(color: DockTheme.shadow, radius: 28, y: 10)
+        }
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Theme.Palette.hairline, lineWidth: 1))
     }
+
+    private var isPlain: Bool { profile.wallpaper == .none && profile.tintHue == nil }
 
     @ViewBuilder
     private var wallpaper: some View {
@@ -57,22 +38,11 @@ struct DockBarBackground: View {
             EmptyView()
         case .gradient(let gradient):
             LinearGradient(colors: DockGradients.colors(gradient), startPoint: .topLeading, endPoint: .bottomTrailing)
-                .opacity(0.55)
         case .image:
             if let wallpaperURL, let image = NSImage(contentsOf: wallpaperURL) {
-                Image(nsImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .blur(radius: 20)
-                    .opacity(0.45)
+                Image(nsImage: image).resizable().scaledToFill().blur(radius: 20)
             }
         }
-    }
-
-    private var stroke: Color {
-        if contrast == .increased { return DockTheme.strokeContrast }
-        if reduceTransparency { return DockTheme.strokeOpaque }
-        return DockTheme.stroke
     }
 }
 
@@ -91,99 +61,93 @@ enum DockGradients {
     }
 }
 
+/// Redraws when a feature changes. The Dock shows other features' readings, and watches only itself.
+struct DockWatching<Source: ObservableObject, Content: View>: View {
+    @ObservedObject var source: Source
+    @ViewBuilder var content: (Source) -> Content
+
+    var body: some View { content(source) }
+}
+
+/// Room for one widget. Nothing is drawn round it until the pointer is there: a box for each would be
+/// boxes in a box.
 struct DockPlate<Content: View>: View {
     var width: CGFloat
     var label: String
-    var phase: DockWidgetPhase = .ready
-    var compact: Bool = false
     @ViewBuilder var content: () -> Content
 
-    @Environment(\.colorSchemeContrast) private var contrast
-    @State private var hovering = false
+    @State private var isHovering = false
 
     var body: some View {
         content()
-            .padding(.horizontal, DockTheme.platePaddingH)
-            .padding(.vertical, DockTheme.platePaddingV)
-            .frame(width: width, height: nil, alignment: .leading)
+            .buttonStyle(.plain)
+            .font(.system(size: Theme.Typography.title))
+            .foregroundStyle(Theme.Palette.ink)
+            .padding(.horizontal, DockMetrics.platePadding)
+            .frame(width: width, alignment: .leading)
             .frame(maxHeight: .infinity)
-            .background(
-                (contrast == .increased ? DockTheme.plateContrast : (hovering ? DockTheme.plateHover : DockTheme.plate)),
-                in: RoundedRectangle(cornerRadius: compact ? DockTheme.plateCornerCompact : DockTheme.plateCorner, style: .continuous)
-            )
-            .onHover { hovering = $0 }
-            .accessibilityElement(children: .combine)
+            .background(isHovering ? Theme.Palette.hairline : .clear,
+                        in: RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous))
+            .onHover { isHovering = $0 }
+            .standardMotion(value: isHovering)
+            .accessibilityElement(children: .contain)
             .accessibilityLabel(label)
-            .accessibilityAddTraits(.isButton)
     }
 }
 
 struct DockCaption: View {
     var text: String
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Text(text)
-            .font(.system(size: DockTheme.caption))
-            .foregroundStyle(contrast == .increased ? DockTheme.captionContrast : DockTheme.captionColor)
+            .font(.system(size: Theme.Typography.caption))
+            .foregroundStyle(Theme.Palette.inkQuiet)
             .lineLimit(1)
     }
 }
 
 struct DockHero: View {
     var text: String
+
     var body: some View {
         Text(text)
-            .font(.system(size: DockTheme.hero, weight: .semibold, design: .rounded))
+            .font(.system(size: Theme.Typography.stat, weight: .medium))
             .monospacedDigit()
-            .foregroundStyle(.white)
             .lineLimit(1)
-    }
-}
-
-struct DockEyebrow: View {
-    var text: String
-    var body: some View {
-        Text(text.uppercased())
-            .font(.system(size: DockTheme.eyebrow, weight: .medium))
-            .tracking(0.6)
-            .foregroundStyle(DockTheme.eyebrowColor)
-            .lineLimit(1)
+            .minimumScaleFactor(0.7)
     }
 }
 
 struct DockStatusText: View {
     var phase: DockWidgetPhase
+
     var body: some View {
-        HStack(spacing: 6) {
-            if phase.showsLock {
-                Image(systemName: "lock")
-                    .font(.system(size: 12, weight: .medium))
-            }
-            Text(phase.caption ?? "—")
-                .font(.system(size: DockTheme.caption))
-                .foregroundStyle(DockTheme.captionColor)
+        HStack(spacing: Theme.Space.sm) {
+            if phase.showsLock { Image(systemName: "lock").font(.system(size: Theme.Typography.body)) }
+            Text(phase.caption ?? MetricFormatting.placeholder)
+                .font(.system(size: Theme.Typography.caption))
                 .lineLimit(2)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Theme.Palette.inkQuiet)
     }
 }
 
-struct DockRing: View {
-    var fraction: Double
+/// The panel's gauge, small enough for the bar.
+struct DockGauge: View {
+    var fraction: Double?
     var label: String
+
     var body: some View {
-        ZStack {
-            Circle().stroke(Color.white.opacity(0.16), lineWidth: DockTheme.ringStroke)
-            Circle()
-                .trim(from: 0, to: min(max(fraction, 0), 1))
-                .stroke(Color.white.opacity(0.85), style: SwiftUI.StrokeStyle(lineWidth: DockTheme.ringStroke, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Text(label)
-                .font(.system(size: DockTheme.caption, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-        }
-        .frame(width: DockTheme.ring, height: DockTheme.ring)
+        Text(label)
+            .font(.system(size: Theme.Typography.title, weight: .medium))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(width: DockMetrics.gauge.width - Theme.Space.sm, height: DockMetrics.gauge.height)
+            .background {
+                RimMeter(fraction: fraction, shape: RimShape(radius: Theme.Space.sm))
+                    .frame(width: DockMetrics.gauge.width, height: DockMetrics.gauge.height)
+            }
+            .frame(width: DockMetrics.gauge.width)
     }
 }

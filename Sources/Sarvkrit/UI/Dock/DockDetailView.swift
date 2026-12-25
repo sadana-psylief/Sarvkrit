@@ -8,6 +8,7 @@ struct DockDetailView: View {
     @ObservedObject var store: DockStore
     @ObservedObject var accounts: DockAccountStore
     @State private var rename = ""
+    @State private var isDeleting = false
     @State private var tokenDrafts: [DockService: String] = [:]
     @State private var shopDrafts: [DockService: String] = [:]
     @State private var siteDrafts: [DockService: String] = [:]
@@ -22,35 +23,43 @@ struct DockDetailView: View {
 
     var body: some View {
         Form {
-            Section("Show the Dock") {
-                Toggle("Show the Dock", isOn: app.binding(for: feature))
-                Toggle("Show automatically", isOn: autoHide)
-                DockShortcutRecorder(
-                    label: DockShortcutDisplay.string(
-                        keyCode: store.document.keyCode,
-                        carbonModifiers: store.document.carbonModifiers
-                    )
-                ) { keyCode, modifiers in
-                    feature.setShortcut(keyCode: keyCode, modifiers: modifiers)
+            Section {
+                Toggle("Dock", isOn: app.binding(for: feature))
+                Toggle("Hide when I'm not using it", isOn: autoHide)
+                LabeledContent("Show or hide") {
+                    ShortcutRecorderView(
+                        action: DockShortcutAction.toggle, current: store.document.shortcut, existing: [:],
+                        // Delete puts the default back, so there is always a way to reach a hidden Dock.
+                        onRecord: { feature.setShortcut($0 ?? DockDocument.defaultShortcut) },
+                        onRecordingChanged: { _ in })
                 }
+                Button("Add and Arrange Widgets…") {
+                    feature.beginEditing()
+                    DockController.shared.showLibrary()
+                }
+                .disabled(!app.isEnabled(feature))
+            } footer: {
+                footer(feature.details)
             }
+
             Section("Profile") {
-                Picker("Profile", selection: profileBinding) {
+                Picker("Use", selection: profileBinding) {
                     ForEach(store.document.profiles) { profile in
                         Text(profile.name).tag(profile.id)
                     }
                 }
                 TextField("Name", text: $rename)
-                    .onSubmit { feature.renameActive(rename) }
+                    .onSubmit(applyName)
                 HStack {
-                    Button("New") { feature.newProfile(named: "Profile") }
+                    Button("New") { feature.newProfile(named: "Profile \(store.document.profiles.count + 1)") }
                     Button("Duplicate") { feature.duplicateActive() }
-                    Button("Delete") { _ = feature.deleteActive() }
+                    Spacer()
+                    Button("Delete…", role: .destructive) { isDeleting = true }
                         .disabled(store.document.profiles.count < 2)
                 }
             }
             Section("Layout") {
-                Picker("Edge", selection: edge) {
+                Picker("Side of the screen", selection: edge) {
                     ForEach(DockEdge.allCases) { edge in Text(edge.title).tag(edge) }
                 }
                 Picker("Size", selection: size) {
@@ -70,7 +79,7 @@ struct DockDetailView: View {
                     Text("Above windows").tag(true)
                     Text("On the desktop").tag(false)
                 }
-                Toggle("Stack to two rows", isOn: stack)
+                Toggle("Use two rows when it gets long", isOn: stack)
             }
             Section("Appearance") {
                 Picker("Shape", selection: corner) {
@@ -78,7 +87,7 @@ struct DockDetailView: View {
                 }
                 Toggle("Tint", isOn: tintOn)
                 if profile.tintHue != nil {
-                    Slider(value: tint, in: 0...1)
+                    Slider(value: tint, in: 0...1) { Text("Colour") }
                 }
                 Picker("Wallpaper", selection: wallpaperKind) {
                     Text("None").tag("none")
@@ -92,45 +101,62 @@ struct DockDetailView: View {
                 }
                 Toggle("Show names under icons", isOn: names)
             }
-            Section("Widgets") {
-                DockLibraryView(feature: feature) {}
-                    .frame(height: 360)
-                    .listRowInsets(EdgeInsets())
-            }
-            Section("Accounts") {
+            Section {
                 ForEach(DockService.allCases) { service in
-                    accountRow(service)
+                    DisclosureGroup {
+                        accountFields(service)
+                    } label: {
+                        LabeledContent(service.title, value: accounts.hasToken(for: service) ? "Connected" : "")
+                    }
                 }
+            } header: {
+                Text("Accounts")
+            } footer: {
+                footer("""
+                    Only for the widgets that need one. A key is kept in your Mac's Keychain and sent to \
+                    that service alone, while its widget is on the Dock. It is never in a settings backup.
+                    """)
             }
         }
         .formStyle(.grouped)
+        .confirmationDialog("Delete the profile “\(profile.name)”?", isPresented: $isDeleting) {
+            Button("Delete", role: .destructive) { feature.deleteActive() }
+        } message: {
+            Text("Its widgets and their notes go with it. This can't be undone.")
+        }
         .onAppear { rename = profile.name }
         .onChange(of: profile.id) { _, _ in rename = profile.name }
     }
 
-    private func accountRow(_ service: DockService) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(service.title).font(.headline)
-            if accounts.hasToken(for: service) {
-                Text("Saved").foregroundStyle(.secondary)
-            } else {
-                SecureField(service.tokenLabel, text: draft(service))
-            }
-            if service.needsShopDomain {
-                TextField("Shop domain", text: shopDraft(service))
-            }
-            if service.needsSiteID {
-                TextField("Site id", text: siteDraft(service))
-            }
-            HStack {
-                Button("Save") { save(service) }
-                Button("Test") { feature.testAccount(service) }
-                Button("Remove") { feature.accounts.remove(service) }
-                    .disabled(!accounts.hasToken(for: service))
-            }
+    private func footer(_ text: String) -> some View {
+        Text(text).font(.caption).foregroundStyle(.secondary)
+    }
+
+    private func applyName() {
+        let name = rename.trimmingCharacters(in: .whitespaces)
+        if name.isEmpty { rename = profile.name } else { feature.renameActive(name) }
+    }
+
+    @ViewBuilder
+    private func accountFields(_ service: DockService) -> some View {
+        SecureField(service.tokenLabel, text: draft(service),
+                    prompt: Text(accounts.hasToken(for: service) ? "Saved. Type to replace it" : "Paste it here"))
+        if service.needsShopDomain {
+            TextField("Shop address", text: shopDraft(service), prompt: Text("your-shop.myshopify.com"))
+        }
+        if service.needsSiteID {
+            TextField("Site", text: siteDraft(service), prompt: Text("example.com"))
+        }
+        HStack {
+            Button("Save") { save(service) }
+            Button("Test") { feature.testAccount(service) }
+                .disabled(!accounts.hasToken(for: service) || !app.isEnabled(feature))
             if let status = feature.accountStatus[service] {
-                Text(status).font(.caption).foregroundStyle(.secondary)
+                Text(status).foregroundStyle(.secondary)
             }
+            Spacer()
+            Button("Remove", role: .destructive) { feature.accounts.remove(service) }
+                .disabled(!accounts.hasToken(for: service))
         }
     }
 
@@ -145,6 +171,8 @@ struct DockDetailView: View {
         )
         accounts.save(credential, for: service)
         tokenDrafts[service] = ""
+        feature.accountStatus[service] = nil
+        feature.refresh()
     }
 
     private func draft(_ service: DockService) -> Binding<String> {
@@ -152,11 +180,11 @@ struct DockDetailView: View {
     }
 
     private func shopDraft(_ service: DockService) -> Binding<String> {
-        Binding(get: { shopDrafts[service] ?? "" }, set: { shopDrafts[service] = $0 })
+        Binding(get: { shopDrafts[service] ?? accounts.credential(for: service)?.shopDomain ?? "" }, set: { shopDrafts[service] = $0 })
     }
 
     private func siteDraft(_ service: DockService) -> Binding<String> {
-        Binding(get: { siteDrafts[service] ?? "" }, set: { siteDrafts[service] = $0 })
+        Binding(get: { siteDrafts[service] ?? accounts.credential(for: service)?.siteID ?? "" }, set: { siteDrafts[service] = $0 })
     }
 
     private func choosePicture() {
@@ -174,7 +202,10 @@ struct DockDetailView: View {
         Binding(get: { store.document.activeProfileID }, set: { feature.selectProfile($0) })
     }
     private var autoHide: Binding<Bool> {
-        Binding(get: { profile.autoHide }, set: { newValue in feature.store.updateActive { $0.autoHide = newValue } })
+        Binding(get: { profile.autoHide }, set: { newValue in
+            feature.store.updateActive { $0.autoHide = newValue }
+            feature.setCollapsed(newValue)
+        })
     }
     private var edge: Binding<DockEdge> {
         Binding(get: { profile.edge }, set: { edge in feature.setEdge(edge) })
@@ -188,7 +219,10 @@ struct DockDetailView: View {
     private var namedScreen: Binding<String> {
         Binding(
             get: { profile.namedDisplayID ?? "" },
-            set: { value in feature.store.updateActive { $0.namedDisplayID = value; $0.display = .named } }
+            set: { value in
+                feature.store.updateActive { $0.namedDisplayID = value; $0.display = .named }
+                feature.relayout?()
+            }
         )
     }
     private var above: Binding<Bool> {
@@ -232,38 +266,5 @@ struct DockDetailView: View {
                 }
             }
         )
-    }
-}
-
-struct DockShortcutRecorder: View {
-    var label: String
-    var onRecord: (UInt32, UInt32) -> Void
-    @State private var recording = false
-    @State private var monitor: Any?
-
-    var body: some View {
-        Button(recording ? "Type a shortcut" : label) { toggle() }
-            .onDisappear { stop() }
-    }
-
-    private func toggle() {
-        if recording { stop() } else { start() }
-    }
-
-    private func start() {
-        recording = true
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            let carbon = DockShortcutDisplay.carbon(from: event.modifierFlags)
-            guard carbon != 0 else { return nil }
-            onRecord(UInt32(event.keyCode), carbon)
-            stop()
-            return nil
-        }
-    }
-
-    private func stop() {
-        recording = false
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
     }
 }

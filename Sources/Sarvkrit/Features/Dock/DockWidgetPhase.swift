@@ -33,10 +33,10 @@ enum DockWidgetPhase: Equatable {
     }
 
     static func forConnected(hasToken: Bool, service: String) -> DockWidgetPhase {
-        hasToken ? .ready : .needsToken("Add a \(service) token in Dock settings")
+        hasToken ? .ready : .needsToken("Connect \(service)")
     }
 
-    static func staleCaption(fetchedAt: Date, now: Date, interval: TimeInterval = DockTheme.staleAfter) -> String? {
+    static func staleCaption(fetchedAt: Date, now: Date, interval: TimeInterval = DockMetrics.staleAfter) -> String? {
         let age = now.timeIntervalSince(fetchedAt)
         guard age >= interval else { return nil }
         let minutes = max(1, Int(age / 60))
@@ -44,13 +44,11 @@ enum DockWidgetPhase: Equatable {
     }
 }
 
-enum DockIdle {
-    static func isIdle(secondsSinceInput: TimeInterval, threshold: TimeInterval = DockTheme.idleThreshold) -> Bool {
-        secondsSinceInput >= threshold
-    }
-}
-
 enum DockConverter {
+    static func symbol(_ unit: String, kind: String) -> String {
+        kind == "temperature" && unit != "K" ? "°" + unit : unit
+    }
+
     static func convert(kind: String, value: Double, from: String, to: String, rate: Double?) -> Double? {
         switch kind {
         case "temperature":

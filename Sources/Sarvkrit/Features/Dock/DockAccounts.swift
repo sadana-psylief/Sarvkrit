@@ -39,11 +39,11 @@ struct DockCredential: Codable, Equatable {
     var siteID: String?
 }
 
-/// Tokens live in the Keychain. The profile file never sees them.
+/// Tokens live in the Keychain. The profile file never sees them, and the Keychain isn't opened until
+/// a widget or the settings page asks.
 ///
 /// `storage` is injectable so tests can prove a missing token without touching the login keychain.
 final class DockAccountStore: ObservableObject {
-    @Published private(set) var saved: Set<DockService> = []
     private let serviceName = "ai.psylief.sarvkrit.dock"
     private let memory: Memory?
 
@@ -54,7 +54,6 @@ final class DockAccountStore: ObservableObject {
 
     init(memory: Memory? = nil) {
         self.memory = memory
-        if memory == nil { refresh() }
     }
 
     func hasToken(for service: DockService) -> Bool {
@@ -67,25 +66,21 @@ final class DockAccountStore: ObservableObject {
     }
 
     func save(_ credential: DockCredential, for service: DockService) {
+        objectWillChange.send()
         if memory != nil {
             memory?.credentials[service] = credential
         } else {
             Self.write(credential, account: service.rawValue, serviceName: serviceName)
         }
-        saved.insert(service)
     }
 
     func remove(_ service: DockService) {
+        objectWillChange.send()
         if memory != nil {
             memory?.credentials.removeValue(forKey: service)
         } else {
             Self.delete(account: service.rawValue, serviceName: serviceName)
         }
-        saved.remove(service)
-    }
-
-    private func refresh() {
-        saved = Set(DockService.allCases.filter { hasToken(for: $0) })
     }
 
     private static func write(_ credential: DockCredential, account: String, serviceName: String) {

@@ -5,7 +5,6 @@ struct DockView: View {
     @ObservedObject var feature: DockFeature
     @ObservedObject var store: DockStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     @State private var dragOrigin: CGPoint?
     @State private var window: NSWindow?
@@ -13,20 +12,21 @@ struct DockView: View {
     private var profile: DockProfile { store.document.activeProfile }
 
     var body: some View {
-        let thickness = DockLayout.thickness(size: profile.size, showNames: profile.showNames)
-        ZStack {
+        ZStack(alignment: profile.edge.alignment) {
             if feature.isCollapsed && profile.autoHide {
-                Capsule().fill(Color.white.opacity(0.35))
+                // The same line as the notch's: quiet, and marigold while something in here is running.
+                Capsule()
+                    .fill(isBusy ? Theme.Palette.live : Theme.Palette.inkQuiet)
+                    .frame(width: profile.edge.isVertical ? DockMetrics.lineThickness : nil,
+                           height: profile.edge.isVertical ? nil : DockMetrics.lineThickness)
             } else {
-                DockBarBackground(
-                    profile: profile,
-                    thickness: thickness,
-                    wallpaperURL: wallpaperURL
-                )
-                items
-                    .padding(DockTheme.padding)
+                DockBarBackground(profile: profile, wallpaperURL: wallpaperURL)
+                items.padding(DockMetrics.padding)
             }
         }
+        .contentShape(Rectangle())
+        .environment(\.colorScheme, .dark)
+        .tint(Theme.Palette.live)
         .background(DockWindowProbe { window = $0 })
         .onHover { feature.pointer(inside: $0, reduceMotion: reduceMotion) }
         .gesture(drag)
@@ -67,6 +67,13 @@ struct DockView: View {
         }
     }
 
+    private var isBusy: Bool {
+        feature.isRecording || profile.items.contains {
+            if case .widget(let widget) = $0.kind { return widget.config.pomodoroRunning }
+            return false
+        }
+    }
+
     private func arrow(_ delta: Int, horizontal: Bool) -> KeyPress.Result {
         guard horizontal != profile.edge.isVertical else { return .ignored }
         feature.moveSelection(delta)
@@ -75,49 +82,73 @@ struct DockView: View {
 
     @ViewBuilder
     private var items: some View {
-        let content = ForEach(profile.items) { item in
+        if profile.items.isEmpty {
+            Button(action: edit) {
+                Image(systemName: "plus").frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.Palette.ink)
+            .accessibilityLabel("Add a widget")
+        } else if profile.edge.isVertical {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: DockMetrics.gap) { row(profile.items[...]) }
+            }
+        } else if rows == 2 {
+            let mid = (profile.items.count + 1) / 2
+            VStack(alignment: .leading, spacing: DockMetrics.gap) {
+                HStack(spacing: DockMetrics.gap) { row(profile.items.prefix(mid)) }
+                HStack(spacing: DockMetrics.gap) { row(profile.items.dropFirst(mid)) }
+            }
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: DockMetrics.gap) { row(profile.items[...]) }
+            }
+        }
+    }
+
+    /// What the window was sized for. Two rows drawn in a window for one would both be cut off.
+    private var rows: Int {
+        let screen = window?.screen ?? NSScreen.main
+        return DockLayout.rowCount(profile: profile, visibleExtent: screen?.visibleFrame.width ?? .infinity)
+    }
+
+    private func row(_ items: ArraySlice<DockItem>) -> some View {
+        ForEach(items) { item in
             DockItemView(feature: feature, item: item)
-                .overlay(alignment: .topTrailing) {
-                    if feature.isEditing {
-                        Button {
-                            feature.remove(item.id)
-                        } label: {
-                            Image(systemName: "minus.circle.fill")
-                                .font(.system(size: DockTheme.removeBadge))
-                                .foregroundStyle(.white, .red)
-                        }
-                        .buttonStyle(.plain)
-                        .offset(x: 4, y: -4)
+                .overlay(alignment: profile.edge.isVertical ? .top : .leading) {
+                    // In the gap, so it takes no room of its own.
+                    if DockLayout.needsDivider(before: item, in: Array(items)) {
+                        DockDivider(isUpright: profile.edge.isVertical)
+                            .offset(x: profile.edge.isVertical ? 0 : -DockMetrics.gap / 2 - DockMetrics.separatorMargin,
+                                    y: profile.edge.isVertical ? -DockMetrics.gap / 2 - DockMetrics.separatorMargin : 0)
                     }
                 }
-                .offset(y: feature.draggingID == item.id ? -DockTheme.lift : 0)
+                .overlay(alignment: .topTrailing) {
+                    if feature.isEditing { removeButton(item) }
+                }
+                .offset(y: feature.draggingID == item.id ? -DockMetrics.lift : 0)
                 .onDrag {
                     feature.draggingID = item.id
                     return NSItemProvider(object: item.id.uuidString as NSString)
                 }
                 .onDrop(of: [.text], delegate: DockReorderDrop(feature: feature, target: item.id))
         }
-        if profile.edge.isVertical {
-            VStack(spacing: DockTheme.gap) { content }
-        } else if profile.stackRows {
-            let mid = max(1, profile.items.count / 2)
-            VStack(spacing: DockTheme.gap) {
-                HStack(spacing: DockTheme.gap) {
-                    ForEach(Array(profile.items.prefix(mid))) { item in rowItem(item) }
-                }
-                HStack(spacing: DockTheme.gap) {
-                    ForEach(Array(profile.items.dropFirst(mid))) { item in rowItem(item) }
-                }
-            }
-        } else {
-            ScrollView(profile.edge.isVertical ? .vertical : .horizontal, showsIndicators: false) {
-                HStack(spacing: DockTheme.gap) { content }
-            }
-        }
     }
 
-    private func rowItem(_ item: DockItem) -> some View {
-        DockItemView(feature: feature, item: item)
+    private func removeButton(_ item: DockItem) -> some View {
+        Button { feature.remove(item.id) } label: {
+            Image(systemName: "minus.circle.fill")
+                .font(.system(size: Theme.Typography.metric))
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(Theme.Palette.ink, Theme.Palette.alert)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Remove \(item.kind.spokenName)")
+    }
+
+    private func edit() {
+        feature.beginEditing()
+        DockController.shared.showLibrary()
     }
 
     private var drag: some Gesture {
@@ -141,9 +172,10 @@ struct DockView: View {
 
     @ViewBuilder
     private var barMenu: some View {
-        Button("Edit Dock") { feature.beginEditing(); DockController.shared.toggleLibrary() }
         if feature.isEditing {
-            Button("Done") { feature.endEditing(); DockController.shared.toggleLibrary() }
+            Button("Done") { feature.endEditing(); DockController.shared.hideLibrary() }
+        } else {
+            Button("Edit Dock", action: edit)
         }
         Menu("Profile") {
             ForEach(feature.store.document.profiles) { profile in
@@ -198,6 +230,17 @@ struct DockView: View {
     }
 }
 
+private extension DockEdge {
+    var alignment: Alignment {
+        switch self {
+        case .bottom: return .bottom
+        case .top: return .top
+        case .left: return .leading
+        case .right: return .trailing
+        }
+    }
+}
+
 private struct DockReorderDrop: DropDelegate {
     var feature: DockFeature
     var target: UUID
@@ -245,7 +288,7 @@ enum DockActions {
         case .widget(let widget):
             if widget.kind == .editDock {
                 feature.beginEditing()
-                DockController.shared.toggleLibrary()
+                DockController.shared.showLibrary()
             }
         }
     }

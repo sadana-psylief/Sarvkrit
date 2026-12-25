@@ -61,6 +61,7 @@ struct WindowShortcut: Codable, Hashable {
     private static let namedKeys: [Int64: String] = [
         arrowLeft: "←", arrowRight: "→", arrowDown: "↓", arrowUp: "↑",
         returnKey: "↩", deleteKey: "⌫", escapeKey: "⎋", tabKey: "⇥", spaceKey: "Space",
+        50: "`",
     ]
 
     private static let letterKeys: [Int64: Character] = [

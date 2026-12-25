@@ -19,6 +19,57 @@ final class DockLayoutTests: XCTestCase {
         XCTAssertEqual(origin.x, 400)
     }
 
+    /// Nothing that opens at the notch by itself may come down over a bar along the top.
+    func testABarAlongTheTopStaysClearOfTheNotch() {
+        let visible = CGRect(x: 0, y: 0, width: 1512, height: 944)
+        let size = CGSize(width: 600, height: 72)
+        let bar = CGRect(origin: DockLayout.origin(edge: .top, barSize: size, visibleFrame: visible,
+                                                   notchRoom: NotchLedge.oneRow), size: size)
+        XCTAssertLessThanOrEqual(bar.maxY, visible.maxY - NotchLedge.oneRow)
+        for edge in DockEdge.allCases where edge != .top {
+            XCTAssertEqual(DockLayout.origin(edge: edge, barSize: size, visibleFrame: visible, notchRoom: 40),
+                           DockLayout.origin(edge: edge, barSize: size, visibleFrame: visible))
+        }
+    }
+
+    /// It was as thin as a flat one, which cut every widget off.
+    func testAnUprightBarFitsItsWidestWidget() {
+        var profile = DockProfile(name: "Side", items: [.clock, .worldClock, .cpu].map {
+            DockItem(kind: .widget(DockWidget(kind: $0)))
+        })
+        profile.edge = .left
+        let visible = CGRect(x: 0, y: 0, width: 1512, height: 944)
+        let size = DockLayout.fittedSize(profile: profile, visibleFrame: visible)
+        XCTAssertGreaterThanOrEqual(size.width, DockMetrics.plateWide + DockMetrics.padding * 2)
+        XCTAssertGreaterThan(size.height, 3 * DockLayout.itemHeight(profile.items[0], size: profile.size))
+        profile.items = Array(repeating: profile.items[0], count: 40)
+        XCTAssertLessThanOrEqual(DockLayout.fittedSize(profile: profile, visibleFrame: visible).height, visible.height)
+    }
+
+    func testTheLibraryOpensBesideTheBarAndOnTheScreen() {
+        let visible = CGRect(x: 100, y: 50, width: 1280, height: 800)
+        for edge in DockEdge.allCases {
+            let bar = CGSize(width: edge.isVertical ? 260 : 200, height: edge.isVertical ? 200 : 72)
+            let frame = CGRect(origin: DockLayout.origin(edge: edge, barSize: bar, visibleFrame: visible), size: bar)
+            let library = CGRect(origin: DockLayout.libraryOrigin(size: DockMetrics.library, bar: frame, edge: edge,
+                                                                  visibleFrame: visible), size: DockMetrics.library)
+            XCTAssertTrue(visible.contains(library), "\(edge)")
+            XCTAssertFalse(library.intersects(frame), "\(edge)")
+        }
+    }
+
+    func testDividersSetWidgetsApartAndLeaveAppsAlone() {
+        let app = DockItem(kind: .app(path: "/System/Applications/Notes.app"))
+        let other = DockItem(kind: .app(path: "/System/Applications/Mail.app"))
+        let clock = DockItem(kind: .widget(DockWidget(kind: .clock)))
+        let line = DockItem(kind: .separator)
+        let items = [app, other, clock, line, app]
+        XCTAssertFalse(DockLayout.needsDivider(before: app, in: items), "nothing before the first")
+        XCTAssertFalse(DockLayout.needsDivider(before: other, in: items))
+        XCTAssertTrue(DockLayout.needsDivider(before: clock, in: items))
+        XCTAssertFalse(DockLayout.needsDivider(before: line, in: items), "it is one already")
+    }
+
     func testOverflowScrollsOnlyPastTheMargin() {
         XCTAssertTrue(DockLayout.shouldScroll(contentExtent: 900, visibleExtent: 800))
         XCTAssertFalse(DockLayout.shouldScroll(contentExtent: 700, visibleExtent: 800))
@@ -28,14 +79,14 @@ final class DockLayoutTests: XCTestCase {
         let item = DockItem(kind: .widget(DockWidget(kind: .clock)))
         let widths = DockSize.allCases.map { DockLayout.itemExtent(item, size: $0) }
         XCTAssertEqual(Set(widths).count, 1)
-        XCTAssertEqual(widths[0], DockTheme.plateRegular)
+        XCTAssertEqual(widths[0], DockMetrics.plateRegular)
     }
 
     func testPlateWidthsAreStable() {
-        XCTAssertEqual(DockLayout.plateWidth(for: .clock), DockTheme.plateRegular)
-        XCTAssertEqual(DockLayout.plateWidth(for: .worldClock), DockTheme.plateWide)
-        XCTAssertEqual(DockLayout.plateWidth(for: .cpu), DockTheme.plateCompact)
-        XCTAssertEqual(DockLayout.plateWidth(for: .search), DockTheme.searchWidth)
+        XCTAssertEqual(DockLayout.plateWidth(for: .clock), DockMetrics.plateRegular)
+        XCTAssertEqual(DockLayout.plateWidth(for: .worldClock), DockMetrics.plateWide)
+        XCTAssertEqual(DockLayout.plateWidth(for: .cpu), DockMetrics.plateCompact)
+        XCTAssertEqual(DockLayout.plateWidth(for: .search), DockMetrics.searchWidth)
     }
 }
 
@@ -70,6 +121,35 @@ final class DockStoreTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: url), "not json")
     }
 
+    /// It is made at launch, with the Dock off for most people.
+    func testNothingIsWrittenUntilTheDockIsUsed() {
+        let unused = directory.appendingPathComponent("unused", isDirectory: true)
+        let store = DockStore(directory: unused)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: unused.path))
+        store.materialize()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.wallpaperDirectory.path))
+    }
+
+    func testDuplicatingGivesEveryItemItsOwnIdentity() {
+        let store = DockStore(directory: directory)
+        store.updateActive { $0.items = [DockItem(kind: .widget(DockWidget(kind: .clock)))] }
+        let feature = DockFeature(store: store, accounts: DockAccountStore(memory: DockAccountStore.Memory()))
+        let original = store.document.activeProfile
+        feature.duplicateActive()
+        XCTAssertNotEqual(store.document.activeProfile.id, original.id)
+        XCTAssertNotEqual(store.document.activeProfile.items[0].id, original.items[0].id)
+        XCTAssertTrue(feature.deleteActive())
+        XCTAssertEqual(store.document.activeProfile.id, original.id)
+    }
+
+    func testTheShortcutSurvivesBeingSaved() {
+        XCTAssertEqual(DockDocument.defaultShortcut.displayString, "⌃⌥`")
+        var document = DockDocument.empty()
+        let shortcut = WindowShortcut(keyCode: 2, modifiers: [.maskCommand, .maskShift])
+        document.shortcut = shortcut
+        XCTAssertEqual(document.shortcut, shortcut)
+    }
+
     func testDeleteRefusesTheLastProfile() {
         let store = DockStore(directory: directory)
         let feature = DockFeature(store: store, accounts: DockAccountStore(memory: DockAccountStore.Memory()))
@@ -87,7 +167,7 @@ final class DockWidgetStateTests: XCTestCase {
 
     func testMissingTokenAsksForOne() {
         let phase = DockWidgetPhase.forConnected(hasToken: false, service: "GitHub")
-        XCTAssertEqual(phase, .needsToken("Add a GitHub token in Dock settings"))
+        XCTAssertEqual(phase, .needsToken("Connect GitHub"))
         XCTAssertEqual(DockWidgetPhase.forConnected(hasToken: true, service: "GitHub"), .ready)
     }
 
@@ -96,11 +176,6 @@ final class DockWidgetStateTests: XCTestCase {
         let now = fetched.addingTimeInterval(12 * 60)
         XCTAssertEqual(DockWidgetPhase.staleCaption(fetchedAt: fetched, now: now), "Updated 12m ago")
         XCTAssertNil(DockWidgetPhase.staleCaption(fetchedAt: now, now: now))
-    }
-
-    func testIdleThreshold() {
-        XCTAssertFalse(DockIdle.isIdle(secondsSinceInput: 10))
-        XCTAssertTrue(DockIdle.isIdle(secondsSinceInput: 60))
     }
 
     func testTemperatureConversion() {
@@ -158,12 +233,59 @@ final class DockProviderTests: XCTestCase {
         XCTAssertEqual(datafast.value, "7")
     }
 
+    /// The key is sent to this address.
+    func testAShopAddressIsAlwaysShopify() {
+        for typed in ["my-shop", "my-shop.myshopify.com", " https://My-Shop.myshopify.com/admin "] {
+            XCTAssertEqual(DockRequests.shopHost(typed), "my-shop.myshopify.com", typed)
+        }
+        for typed in [nil, "", "my shop", "example.com", "my-shop.myshopify.com.example.com", "x@example.com",
+                      "example.com#.myshopify.com"] {
+            XCTAssertNil(DockRequests.shopHost(typed), typed ?? "nil")
+        }
+    }
+
+    func testARepositoryIsAnOwnerAndAName() {
+        XCTAssertEqual(DockRequests.repository(" apple/swift "), "apple/swift")
+        for typed in ["", "swift", "a b/c", "a/b/c", "a/b?x=1"] { XCTAssertNil(DockRequests.repository(typed), typed) }
+    }
+
+    /// It used to ask the currency service about degrees, on every redraw.
+    @MainActor
+    func testRatesAreAskedForOnceADayAndOnlyForMoney() {
+        var asked = 0
+        let rates = DockCurrencyRates { _ in
+            asked += 1
+            return Data("{\"rates\":{\"EUR\":0.5}}".utf8)
+        }
+        let now = Date()
+        let done = expectation(description: "asked")
+        Task { @MainActor in
+            await rates.refresh(from: "C", to: "F", now: now)
+            XCTAssertEqual(asked, 0)
+            await rates.refresh(from: "USD", to: "EUR", now: now)
+            await rates.refresh(from: "USD", to: "EUR", now: now.addingTimeInterval(3600))
+            XCTAssertEqual(asked, 1)
+            XCTAssertEqual(rates.rate(from: "USD", to: "EUR"), 0.5)
+            await rates.refresh(from: "USD", to: "EUR", now: now.addingTimeInterval(90_000))
+            XCTAssertEqual(asked, 2)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 5)
+    }
+
+    @MainActor
+    func testEveryWidgetHasASymbolThatExists() {
+        for kind in DockWidgetKind.allCases {
+            XCTAssertNotNil(NSImage(systemSymbolName: kind.symbolName, accessibilityDescription: nil), kind.symbolName)
+        }
+    }
+
     func testAccountMemoryNeverClaimsATokenItWasNotGiven() {
         let accounts = DockAccountStore(memory: DockAccountStore.Memory())
         XCTAssertFalse(accounts.hasToken(for: .github))
         XCTAssertEqual(
             DockWidgetPhase.forConnected(hasToken: accounts.hasToken(for: .github), service: "GitHub"),
-            .needsToken("Add a GitHub token in Dock settings")
+            .needsToken("Connect GitHub")
         )
         accounts.save(DockCredential(token: "secret"), for: .github)
         XCTAssertTrue(accounts.hasToken(for: .github))
@@ -188,7 +310,7 @@ final class DockPreviewTests: XCTestCase {
         XCTAssertGreaterThan(bar.fittingSize.width, 0)
 
         let library = NSHostingView(rootView: DockLibraryView(feature: feature, onClose: {}))
-        library.frame = CGRect(x: 0, y: 0, width: DockTheme.libraryWidth, height: DockTheme.libraryHeight)
+        library.frame = CGRect(x: 0, y: 0, width: DockMetrics.library.width, height: DockMetrics.library.height)
         library.layoutSubtreeIfNeeded()
         XCTAssertGreaterThan(library.fittingSize.height, 0)
 

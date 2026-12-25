@@ -14,7 +14,7 @@ struct DockWidgetView: View {
     var body: some View {
         Group {
             if let phase = blockedPhase {
-                DockPlate(width: width, label: widget.kind.title, phase: phase, compact: width <= DockTheme.plateCompact) {
+                DockPlate(width: width, label: widget.kind.title) {
                     Button { feature.enableFeature(id: widget.kind.requiredFeatureID ?? "") } label: {
                         DockStatusText(phase: phase)
                     }
@@ -59,6 +59,7 @@ struct DockWidgetView: View {
         .contextMenu { widgetMenu }
         .popover(isPresented: $showEditor) {
             DockWidgetEditor(feature: feature, itemID: itemID, widget: widget)
+                .onDisappear { feature.settingsChanged() }
         }
     }
 
@@ -69,22 +70,17 @@ struct DockWidgetView: View {
     }
 
     private func plate<Content: View>(@ViewBuilder content: @escaping () -> Content) -> some View {
-        DockPlate(width: width, label: spoken, compact: width <= DockTheme.plateCompact, content: content)
+        DockPlate(width: width, label: widget.kind.title, content: content)
     }
-
-    private var spoken: String { widget.kind.title }
 
     private var editDock: some View {
         plate {
             Button {
                 feature.beginEditing()
-                DockController.shared.toggleLibrary()
+                DockController.shared.showLibrary()
             } label: {
                 Label("Edit Dock", systemImage: "slider.horizontal.3")
-                    .font(.system(size: DockTheme.title, weight: .semibold))
-                    .foregroundStyle(.white)
             }
-            .buttonStyle(.plain)
         }
     }
 
@@ -109,73 +105,95 @@ struct DockWidgetView: View {
                 HStack(spacing: 10) {
                     ForEach(widget.config.timezones.prefix(3), id: \.self) { identifier in
                         VStack(alignment: .leading, spacing: 0) {
-                            DockCaption(text: identifier.split(separator: "/").last.map(String.init) ?? identifier)
+                            DockCaption(text: Self.city(identifier))
                             Text(Self.time(context.date, zone: identifier))
-                                .font(.system(size: DockTheme.title, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
-                                .foregroundStyle(.white)
                         }
                     }
                 }
             }
         }
+    }
+
+    /// "America/New_York" to "New York".
+    private static func city(_ identifier: String) -> String {
+        (identifier.split(separator: "/").last.map(String.init) ?? identifier).replacingOccurrences(of: "_", with: " ")
     }
 
     private var pomodoro: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let remaining = remaining(at: context.date)
+            let isRunning = widget.config.pomodoroRunning
             plate {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    HStack(spacing: 0) {
                         DockHero(text: Self.mmss(remaining))
-                        Spacer()
-                        Button { feature.togglePomodoro(itemID) } label: {
-                            Image(systemName: widget.config.pomodoroRunning ? "pause.fill" : "play.fill")
+                        Spacer(minLength: 0)
+                        symbolButton(isRunning ? "pause.fill" : "play.fill", isRunning ? "Pause" : "Start") {
+                            feature.togglePomodoro(itemID)
                         }
-                        .buttonStyle(.plain)
-                        Button { feature.skipPomodoro(itemID) } label: {
-                            Image(systemName: "forward.fill")
-                        }
-                        .buttonStyle(.plain)
+                        symbolButton("forward.fill", "Skip") { feature.skipPomodoro(itemID) }
                     }
-                    .foregroundStyle(.white)
-                    DockCaption(text: widget.config.pomodoroPhase.capitalized)
-                    Capsule()
-                        .fill(Color.white.opacity(0.5))
-                        .frame(height: DockTheme.phaseBar)
+                    MeterBar(value: remaining, ceiling: phaseLength,
+                             color: isRunning ? Theme.Palette.live : Theme.Palette.inkQuiet)
+                        .accessibilityLabel(widget.config.pomodoroPhase == "focus" ? "Focus" : "Break")
                 }
             }
         }
     }
 
+    private var phaseLength: TimeInterval {
+        switch widget.config.pomodoroPhase {
+        case "short": return TimeInterval(widget.config.shortBreakMinutes * 60)
+        case "long": return TimeInterval(widget.config.longBreakMinutes * 60)
+        default: return TimeInterval(widget.config.focusMinutes * 60)
+        }
+    }
+
+    private func symbolButton(_ symbol: String, _ name: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: Theme.Typography.body))
+                .frame(width: DockMetrics.minHit, height: DockMetrics.minHit)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(name)
+        .help(name)
+    }
+
+    @ViewBuilder
     private var water: some View {
-        plate {
-            VStack(alignment: .leading, spacing: 4) {
-                DockCaption(text: waterCaption)
-                Button("Done") { feature.markWater(itemID) }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.white)
-                    .font(.system(size: DockTheme.title, weight: .semibold))
+        if let water = DockBridges.water {
+            DockWatching(source: water) { water in
+                plate {
+                    Button { water.logDrink(milliliters: water.glassMilliliters) } label: {
+                        HStack(spacing: Theme.Space.md) {
+                            DockGauge(fraction: Double(water.consumedToday) / Double(max(1, water.goalMilliliters)),
+                                      label: "\(water.consumedToday * 100 / max(1, water.goalMilliliters))%")
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(water.unit.format(water.consumedToday)).lineLimit(1)
+                                DockCaption(text: "Add a glass")
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 
     private var progress: some View {
         let total = max(widget.config.goalTotal, 1)
-        let fraction = Double(widget.config.goalCurrent) / Double(total)
         return plate {
             Button { feature.updateWidget(itemID) { $0.goalCurrent += 1 } } label: {
-                HStack(spacing: 8) {
-                    DockRing(fraction: fraction, label: "\(widget.config.goalCurrent)")
+                HStack(spacing: Theme.Space.md) {
+                    DockGauge(fraction: Double(widget.config.goalCurrent) / Double(total),
+                              label: "\(widget.config.goalCurrent)")
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(widget.config.goalName)
-                            .font(.system(size: DockTheme.title, weight: .semibold))
-                            .foregroundStyle(.white)
+                        Text(widget.config.goalName).lineLimit(1)
                         DockCaption(text: "of \(widget.config.goalTotal)")
                     }
                 }
             }
-            .buttonStyle(.plain)
         }
     }
 
@@ -183,8 +201,7 @@ struct DockWidgetView: View {
         plate {
             TextField("Note", text: noteBinding, axis: .vertical)
                 .textFieldStyle(.plain)
-                .font(.system(size: DockTheme.caption))
-                .foregroundStyle(.white)
+                .font(.system(size: Theme.Typography.caption))
                 .lineLimit(2)
         }
     }
@@ -193,8 +210,7 @@ struct DockWidgetView: View {
         plate {
             TextField("Capture a thought", text: quickNoteBinding)
                 .textFieldStyle(.plain)
-                .font(.system(size: DockTheme.caption))
-                .foregroundStyle(.white)
+                .font(.system(size: Theme.Typography.caption))
                 .onSubmit { appendQuickNote() }
         }
     }
@@ -203,10 +219,9 @@ struct DockWidgetView: View {
         plate {
             if searchOpen || !widget.config.note.isEmpty {
                 HStack {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.white)
+                    Image(systemName: "magnifyingglass")
                     TextField("Search", text: searchBinding)
                         .textFieldStyle(.plain)
-                        .foregroundStyle(.white)
                         .onSubmit {
                             feature.search(searchBinding.wrappedValue, scope: widget.config.searchScope)
                             feature.flyout = .search(itemID)
@@ -214,11 +229,15 @@ struct DockWidgetView: View {
                 }
             } else {
                 Button { searchOpen = true } label: {
-                    Image(systemName: "magnifyingglass")
-                        .frame(width: DockTheme.minHit, height: DockTheme.minHit)
+                    HStack {
+                        Image(systemName: "magnifyingglass")
+                        Text("Search")
+                    }
+                    .foregroundStyle(Theme.Palette.inkQuiet)
+                    .frame(maxWidth: .infinity, minHeight: DockMetrics.minHit, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.white)
             }
         }
         .popover(isPresented: presented(.search(itemID))) {
@@ -266,7 +285,7 @@ struct DockWidgetView: View {
         let apps = NSWorkspace.shared.runningApplications
             .filter { $0.activationPolicy == .regular && $0.bundleIdentifier != AppIdentity.bundleID }
             .prefix(6)
-        return HStack(spacing: DockTheme.gap) {
+        return HStack(spacing: DockMetrics.gap) {
             ForEach(Array(apps), id: \.processIdentifier) { app in
                 Button { app.activate(options: [.activateAllWindows]) } label: {
                     Image(nsImage: app.icon ?? NSImage())
@@ -298,32 +317,28 @@ struct DockWidgetView: View {
                 Button("History") { DockBridges.screenshot?.showHistory?() }
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.white)
-            .font(.system(size: DockTheme.title, weight: .semibold))
         }
     }
 
     @ViewBuilder
     private var metric: some View {
-        let reading = DockBridges.monitor?.reading
-        let samples = Self.sparkline(widget.kind, reading: reading)
-        if widget.kind == .network {
-            let rate = MetricFormatting.bytesPerSecond(reading?.snapshot.network?.downloadPerSecond)
-            plate {
-                VStack(alignment: .leading, spacing: 4) {
-                    DockHero(text: rate)
-                    DockCaption(text: "Network")
-                    if !samples.isEmpty { DockSparkline(samples: samples) }
-                }
-            }
-        } else {
-            let value = Self.metricValue(widget.kind, reading: reading)
-            plate {
-                HStack(spacing: 8) {
-                    DockRing(fraction: (value ?? 0) / 100, label: value.map { "\(Int($0.rounded()))" } ?? "—")
-                    VStack(alignment: .leading, spacing: 2) {
-                        DockCaption(text: widget.kind.title)
-                        if !samples.isEmpty { DockSparkline(samples: samples) }
+        if let monitor = DockBridges.monitor {
+            DockWatching(source: monitor) { monitor in
+                plate {
+                    HStack(spacing: Theme.Space.md) {
+                        if widget.kind == .network {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(MetricFormatting.bytesPerSecond(monitor.reading.snapshot.network?.downloadPerSecond))
+                                    .monospacedDigit()
+                                    .lineLimit(1)
+                                DockCaption(text: "Down")
+                            }
+                        } else {
+                            let value = Self.metricValue(widget.kind, reading: monitor.reading)
+                            DockGauge(fraction: value.map { $0 / 100 },
+                                      label: value.map { "\(Int(min(100, $0).rounded()))%" } ?? MetricFormatting.placeholder)
+                            DockCaption(text: widget.kind.title)
+                        }
                     }
                 }
             }
@@ -336,20 +351,19 @@ struct DockWidgetView: View {
         }
     }
 
+    @ViewBuilder
     private var output: some View {
-        plate {
-            Button {
-                DockBridges.output?.cycle(.output)
-            } label: {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(DockBridges.outputName)
-                        .font(.system(size: DockTheme.title, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    DockCaption(text: "Output")
+        if let output = DockBridges.output {
+            DockWatching(source: output) { output in
+                plate {
+                    Button { output.cycle(.output) } label: {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(DockBridges.outputName).lineLimit(1)
+                            DockCaption(text: "Output")
+                        }
+                    }
                 }
             }
-            .buttonStyle(.plain)
         }
     }
 
@@ -365,31 +379,35 @@ struct DockWidgetView: View {
         }
     }
 
+    @ViewBuilder
     private var keepAwake: some View {
-        let featureOn = feature.featureEnabled("keep-awake")
-        let on = featureOn && DockBridges.keepAwake?.isRunning == true
-        return plate {
-            Button {
-                guard let keep = DockBridges.keepAwake else { return }
-                if featureOn {
-                    AppState.shared.setEnabled(keep, false)
-                } else {
-                    AppState.shared.setEnabled(keep, true)
+        if let keepAwake = DockBridges.keepAwake {
+            DockWatching(source: keepAwake) { keepAwake in
+                plate {
+                    Button { AppState.shared.setEnabled(keepAwake, false) } label: {
+                        HStack(spacing: Theme.Space.sm) {
+                            Image(systemName: "cup.and.saucer.fill")
+                                .font(.system(size: Theme.Typography.metric))
+                                .foregroundStyle(Theme.Palette.live)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text("Awake")
+                                DockCaption(text: "Turn off")
+                            }
+                        }
+                    }
                 }
-            } label: {
-                Image(systemName: "cup.and.saucer")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(on ? .white : DockTheme.captionColor)
             }
-            .buttonStyle(.plain)
         }
     }
 
     private var emoji: some View {
         plate {
             Button { feature.flyout = .emoji(itemID) } label: {
-                Text(feature.recentEmoji.first ?? "☺")
-                    .font(.system(size: 22))
+                HStack(spacing: Theme.Space.sm) {
+                    if let emoji = feature.recentEmoji.first { Text(emoji) } else { Image(systemName: "face.smiling") }
+                    DockCaption(text: "Emoji")
+                }
+                .font(.system(size: Theme.Typography.metric))
             }
             .buttonStyle(.plain)
         }
@@ -402,12 +420,15 @@ struct DockWidgetView: View {
         plate {
             Button { pickColor() } label: {
                 HStack(spacing: 8) {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color(nsColor: NSColor(hex: widget.config.hex) ?? .white))
-                        .frame(width: 18, height: 18)
-                    Text(widget.config.hex.isEmpty ? "Pick" : widget.config.hex)
-                        .font(.system(size: DockTheme.caption, design: .monospaced))
-                        .foregroundStyle(.white)
+                    if let colour = NSColor(hex: widget.config.hex) {
+                        RoundedRectangle(cornerRadius: Theme.Space.xs)
+                            .fill(Color(nsColor: colour))
+                            .frame(width: Theme.Space.lg, height: Theme.Space.lg)
+                        Text(widget.config.hex).font(.system(size: Theme.Typography.caption)).monospacedDigit()
+                    } else {
+                        Image(systemName: "eyedropper")
+                        DockCaption(text: "Pick a colour")
+                    }
                 }
             }
             .buttonStyle(.plain)
@@ -415,18 +436,34 @@ struct DockWidgetView: View {
     }
 
     private var converter: some View {
-        let value = Double(widget.config.fromValue) ?? 0
-        let rate = DockCurrencyCache.rate(from: widget.config.fromUnit, to: widget.config.toUnit, cacheURL: feature.store.currencyCacheURL)
-        let converted = DockConverter.convert(
-            kind: widget.config.unitKind, value: value,
-            from: widget.config.fromUnit, to: widget.config.toUnit, rate: rate
-        )
-        return plate {
-            VStack(alignment: .leading, spacing: 2) {
-                TextField("0", text: valueBinding)
-                    .textFieldStyle(.plain)
-                    .foregroundStyle(.white)
-                DockCaption(text: converted.map { "\(widget.config.toUnit) \($0.formatted(.number.precision(.fractionLength(1))))" } ?? "—")
+        DockWatching(source: DockCurrencyRates.shared) { rates in
+            let config = widget.config
+            let isMoney = config.unitKind == "currency"
+            let converted = DockConverter.convert(
+                kind: config.unitKind, value: Double(config.fromValue) ?? 0, from: config.fromUnit, to: config.toUnit,
+                rate: isMoney ? rates.rate(from: config.fromUnit, to: config.toUnit) : nil)
+            plate {
+                HStack(spacing: Theme.Space.sm) {
+                    TextField("0", text: valueBinding)
+                        .textFieldStyle(.plain)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: DockMetrics.gauge.width)
+                        .accessibilityLabel("Amount in \(config.fromUnit)")
+                    DockCaption(text: DockConverter.symbol(config.fromUnit, kind: config.unitKind))
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: Theme.Typography.caption))
+                        .foregroundStyle(Theme.Palette.inkQuiet)
+                        .accessibilityHidden(true)
+                    Text(converted.map { $0.formatted(.number.precision(.fractionLength(0...2))) }
+                         ?? MetricFormatting.placeholder)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                    DockCaption(text: DockConverter.symbol(config.toUnit, kind: config.unitKind))
+                }
+            }
+            // Only for money. The other units are worked out here.
+            .task(id: "\(isMoney)\(config.fromUnit)\(config.toUnit)") {
+                if isMoney { await rates.refresh(from: config.fromUnit, to: config.toUnit) }
             }
         }
     }
@@ -435,11 +472,10 @@ struct DockWidgetView: View {
         plate {
             Button { feature.toggleMemo() } label: {
                 HStack(spacing: 6) {
-                    Circle().fill(feature.isRecording ? .red : .white).frame(width: 8, height: 8)
+                    Circle().fill(feature.isRecording ? Theme.Palette.alert : Theme.Palette.inkQuiet)
+                        .frame(width: Theme.Space.sm, height: Theme.Space.sm)
                     Text(feature.isRecording ? Self.mmss(feature.recordingDuration) : "Memo")
-                        .font(.system(size: DockTheme.title, weight: .semibold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(.white)
                 }
             }
             .buttonStyle(.plain)
@@ -462,10 +498,9 @@ struct DockWidgetView: View {
                 } else {
                     ForEach(feature.events) { event in
                         HStack {
-                            Text(event.time).font(.system(size: DockTheme.caption, design: .rounded)).monospacedDigit()
-                            Text(event.title).font(.system(size: DockTheme.caption)).lineLimit(1)
+                            Text(event.time).font(.system(size: Theme.Typography.caption)).monospacedDigit()
+                            Text(event.title).font(.system(size: Theme.Typography.caption)).lineLimit(1)
                         }
-                        .foregroundStyle(.white)
                     }
                 }
             }
@@ -491,16 +526,15 @@ struct DockWidgetView: View {
                 ForEach(feature.reminderLines) { line in
                     Button { feature.completeReminder(line.id) } label: {
                         Text(line.title)
-                            .font(.system(size: DockTheme.caption))
-                            .foregroundStyle(line.overdue ? Color.orange : Color.white)
+                            .font(.system(size: Theme.Typography.caption))
+                            .foregroundStyle(line.overdue ? Theme.Palette.alert : Theme.Palette.ink)
                             .lineLimit(1)
                     }
                     .buttonStyle(.plain)
                 }
                 TextField("Add", text: $reminderDraft)
                     .textFieldStyle(.plain)
-                    .font(.system(size: DockTheme.caption))
-                    .foregroundStyle(.white)
+                    .font(.system(size: Theme.Typography.caption))
                     .onSubmit { submitReminder() }
             }
         }
@@ -540,35 +574,28 @@ struct DockWidgetView: View {
             if let track = feature.nowPlaying {
                 HStack(spacing: 8) {
                     if let data = track.artwork, let image = NSImage(data: data) {
-                        Image(nsImage: image).resizable().frame(width: DockTheme.artwork, height: DockTheme.artwork)
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        Image(nsImage: image).resizable().frame(width: DockMetrics.artwork, height: DockMetrics.artwork)
+                            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(track.title).font(.system(size: DockTheme.title, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                        Text(track.title).lineLimit(1)
                         DockCaption(text: track.artist)
-                        if track.duration > 0 {
-                            Capsule().fill(Color.white.opacity(0.5))
-                                .frame(width: 80 * min(track.elapsed / track.duration, 1), height: 2)
-                        }
+                        if track.duration > 0 { MeterBar(value: track.elapsed, ceiling: track.duration) }
                     }
-                    HStack(spacing: 4) {
-                        transport("backward.fill", DockNowPlayingClient.previous)
-                        transport(track.playing ? "pause.fill" : "play.fill", DockNowPlayingClient.toggle)
-                        transport("forward.fill", DockNowPlayingClient.next)
+                    HStack(spacing: 0) {
+                        transport("backward.fill", "Previous", DockNowPlayingClient.previous)
+                        transport(track.playing ? "pause.fill" : "play.fill", "Play or Pause", DockNowPlayingClient.toggle)
+                        transport("forward.fill", "Next", DockNowPlayingClient.next)
                     }
                 }
             } else {
-                DockStatusText(phase: DockNowPlayingClient.isAvailable ? .empty("—") : .empty("—"))
+                DockStatusText(phase: .empty("Nothing playing"))
             }
         }
     }
 
-    private func transport(_ symbol: String, _ command: UInt32) -> some View {
-        Button { DockNowPlayingClient.send(command) } label: {
-            Image(systemName: symbol).frame(width: DockTheme.minHit, height: DockTheme.minHit)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.white)
+    private func transport(_ symbol: String, _ name: String, _ command: UInt32) -> some View {
+        symbolButton(symbol, name) { DockNowPlayingClient.send(command) }
     }
 
     private var weather: some View {
@@ -578,15 +605,13 @@ struct DockWidgetView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         DockHero(text: "\(Int(weather.celsius.rounded()))°")
                         Image(systemName: DockWeatherCode.symbol(for: weather.code))
-                            .foregroundStyle(.white)
                     }
                     HStack(spacing: 6) {
                         ForEach(weather.days, id: \.label) { day in
                             VStack(spacing: 0) {
                                 DockCaption(text: day.label)
                                 Text("\(Int(day.high.rounded()))°")
-                                    .font(.system(size: DockTheme.caption, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(.white)
+                                    .font(.system(size: Theme.Typography.caption, weight: .semibold))
                             }
                         }
                     }
@@ -616,10 +641,10 @@ struct DockWidgetView: View {
                 }
             } label: {
                 VStack(alignment: .leading, spacing: 0) {
-                    DockEyebrow(text: widget.kind.account?.title ?? widget.kind.title)
                     if let metric, phase == .ready || phase == .failed("Offline") || isStale(metric) {
                         DockHero(text: metric.value)
-                        DockCaption(text: staleOr(metric, fallback: metric.caption))
+                        DockCaption(text: "\(widget.kind.account?.title ?? widget.kind.title) · "
+                                    + staleOr(metric, fallback: metric.caption))
                     } else {
                         DockStatusText(phase: phase)
                     }
@@ -672,13 +697,6 @@ struct DockWidgetView: View {
         Binding(get: { feature.flyout == flyout }, set: { feature.flyout = $0 ? flyout : nil })
     }
 
-    private var waterCaption: String {
-        if let last = widget.config.waterLastDone {
-            return "Last \(last.formatted(date: .omitted, time: .shortened))"
-        }
-        return "Every \(widget.config.waterMinutes) min"
-    }
-
     private var calendarPhase: DockWidgetPhase {
         switch DockCalendarSource().eventsAccess() {
         case .missing: return .needsAccess("Allow Calendar")
@@ -688,7 +706,7 @@ struct DockWidgetView: View {
     }
 
     private var photoPhase: DockWidgetPhase {
-        DockPhotoSource().isDenied ? .needsAccess("Allow Photos") : .needsAccess("Allow Photos")
+        .needsAccess("Allow Photos")
     }
 
     private func remaining(at date: Date) -> TimeInterval {
@@ -782,24 +800,11 @@ struct DockWidgetView: View {
 
     private static func editable(_ kind: DockWidgetKind) -> Bool {
         switch kind {
-        case .clock, .worldClock, .pomodoro, .water, .progress, .search, .githubStars, .weather, .converter:
+        case .clock, .worldClock, .pomodoro, .progress, .search, .githubStars, .weather, .converter:
             return true
         default:
             return false
         }
-    }
-
-    private static func sparkline(_ kind: DockWidgetKind, reading: MonitorReading?) -> [Double] {
-        let metric: MetricKind?
-        switch kind {
-        case .cpu: metric = .cpu
-        case .memory: metric = .memory
-        case .battery: metric = .battery
-        case .network: metric = .network
-        default: metric = nil
-        }
-        guard let metric else { return [] }
-        return reading?.history[metric]?.samples.compactMap { $0 } ?? []
     }
 
     private static func metricValue(_ kind: DockWidgetKind, reading: MonitorReading?) -> Double? {
@@ -837,26 +842,6 @@ private extension NSColor {
     }
 }
 
-private struct DockSparkline: View {
-    var samples: [Double]
-
-    var body: some View {
-        GeometryReader { geo in
-            let peak = max(samples.max() ?? 1, 0.001)
-            Path { path in
-                for (index, sample) in samples.enumerated() {
-                    let x = geo.size.width * CGFloat(index) / CGFloat(max(samples.count - 1, 1))
-                    let y = geo.size.height * (1 - CGFloat(sample / peak))
-                    if index == 0 { path.move(to: CGPoint(x: x, y: y)) }
-                    else { path.addLine(to: CGPoint(x: x, y: y)) }
-                }
-            }
-            .stroke(Color.white.opacity(0.7), lineWidth: 1)
-        }
-        .frame(height: 16)
-    }
-}
-
 private struct DockWidgetEditor: View {
     @ObservedObject var feature: DockFeature
     var itemID: UUID
@@ -873,8 +858,6 @@ private struct DockWidgetEditor: View {
                 stepper("Focus", value: int(\.focusMinutes), range: 1...120)
                 stepper("Short break", value: int(\.shortBreakMinutes), range: 1...60)
                 stepper("Long break", value: int(\.longBreakMinutes), range: 1...60)
-            case .water:
-                stepper("Minutes", value: int(\.waterMinutes), range: 5...240)
             case .progress:
                 field("Name", text: string(\.goalName))
                 stepper("Current", value: int(\.goalCurrent), range: 0...10_000)

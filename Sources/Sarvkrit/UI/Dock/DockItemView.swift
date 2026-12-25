@@ -11,19 +11,19 @@ struct DockItemView: View {
     var body: some View {
         VStack(spacing: 2) {
             bodyContent
-                .frame(height: size.content - DockTheme.padding * 2)
+                .frame(height: DockLayout.itemHeight(item, size: size))
             if showNames, case .app(let path) = item.kind {
                 Text(URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent)
-                    .font(.system(size: DockTheme.caption))
-                    .foregroundStyle(DockTheme.captionColor)
+                    .font(.system(size: Theme.Typography.caption))
+                    .foregroundStyle(Theme.Palette.inkQuiet)
                     .lineLimit(1)
                     .frame(width: size.icon + 8)
             }
         }
         .accessibilityLabel(item.kind.spokenName)
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(feature.selectedItemID == item.id ? Color.white.opacity(0.55) : Color.clear, lineWidth: 1)
+            RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)
+                .strokeBorder(feature.selectedItemID == item.id ? Theme.Palette.live : .clear, lineWidth: 2)
         )
     }
 
@@ -31,10 +31,7 @@ struct DockItemView: View {
     private var bodyContent: some View {
         switch item.kind {
         case .separator:
-            Rectangle()
-                .fill(DockTheme.separator)
-                .frame(width: DockTheme.separatorBreadth)
-                .padding(.horizontal, DockTheme.separatorMargin)
+            DockDivider(isUpright: feature.store.document.activeProfile.edge.isVertical)
         case .app(let path):
             DockAppIcon(path: path, side: size.icon, itemID: item.id, feature: feature)
         case .folder(let path):
@@ -46,6 +43,18 @@ struct DockItemView: View {
         case .widget(let widget):
             DockWidgetView(feature: feature, itemID: item.id, widget: widget, width: DockLayout.plateWidth(for: widget.kind))
         }
+    }
+}
+
+struct DockDivider: View {
+    let isUpright: Bool
+
+    var body: some View {
+        Rectangle()
+            .fill(Theme.Palette.hairline)
+            .frame(width: isUpright ? nil : DockMetrics.separatorBreadth, height: isUpright ? DockMetrics.separatorBreadth : nil)
+            .padding(isUpright ? .vertical : .horizontal, DockMetrics.separatorMargin)
+            .accessibilityHidden(true)
     }
 }
 
@@ -67,12 +76,12 @@ struct DockAppIcon: View {
                     .resizable()
                     .frame(width: side, height: side)
                 Circle()
-                    .fill(running ? Color.white : Color.clear)
-                    .frame(width: DockTheme.runningDot, height: DockTheme.runningDot)
+                    .fill(running ? Theme.Palette.live : .clear)
+                    .frame(width: DockMetrics.runningDot, height: DockMetrics.runningDot)
             }
         }
         .buttonStyle(.plain)
-        .scaleEffect(hovering && !reduceMotion ? DockTheme.hoverScale : 1)
+        .scaleEffect(hovering && !reduceMotion ? DockMetrics.hoverScale : 1)
         .onHover { hovering = $0 }
         .contextMenu {
             Button("Show in Finder") { DockActions.showInFinder(path) }
@@ -174,15 +183,15 @@ struct DockFileRow: View {
                     .resizable()
                     .frame(width: 28, height: 28)
                 Text(URL(fileURLWithPath: path).lastPathComponent)
-                    .font(.system(size: DockTheme.caption))
-                    .foregroundStyle(.white)
+                    .font(.system(size: Theme.Typography.caption))
+                    .foregroundStyle(Theme.Palette.ink)
                     .strikethrough(!exists)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
         }
         .buttonStyle(.plain)
-        .frame(width: DockTheme.plateRegular, alignment: .leading)
+        .frame(width: DockMetrics.plateRegular, alignment: .leading)
     }
 }
 
@@ -196,14 +205,14 @@ struct DockBookmarkRow: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "link")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: Theme.Typography.title))
                 Text(title)
-                    .font(.system(size: DockTheme.title, weight: .semibold))
+                    .font(.system(size: Theme.Typography.title))
                     .lineLimit(1)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.Palette.ink)
         }
         .buttonStyle(.plain)
-        .frame(width: DockTheme.plateRegular, alignment: .leading)
+        .frame(width: DockMetrics.plateRegular, alignment: .leading)
     }
 }

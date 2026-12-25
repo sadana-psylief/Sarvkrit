@@ -42,12 +42,10 @@ struct DockCalendarSource {
             if lhs.isAllDay != rhs.isAllDay { return lhs.isAllDay }
             return lhs.startDate < rhs.startDate
         }
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
         return events.prefix(3).map { event in
             DockEventLine(
                 id: event.eventIdentifier ?? UUID().uuidString,
-                time: event.isAllDay ? "All day" : formatter.string(from: event.startDate),
+                time: event.isAllDay ? "All day" : event.startDate.formatted(date: .omitted, time: .shortened),
                 title: event.title ?? "Event",
                 allDay: event.isAllDay
             )

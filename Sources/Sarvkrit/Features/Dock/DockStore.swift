@@ -18,15 +18,6 @@ final class DockStore: ObservableObject {
         let base = directory ?? Self.defaultDirectory
         self.directory = base
         self.fileURL = base.appendingPathComponent("profiles.json")
-        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        try? FileManager.default.createDirectory(
-            at: base.appendingPathComponent("wallpapers", isDirectory: true),
-            withIntermediateDirectories: true
-        )
-        try? FileManager.default.createDirectory(
-            at: base.appendingPathComponent("memos", isDirectory: true),
-            withIntermediateDirectories: true
-        )
         if FileManager.default.fileExists(atPath: fileURL.path) {
             document = Self.load(from: fileURL, log: log, preserve: &preserveCorrupt)
         } else {
@@ -45,14 +36,21 @@ final class DockStore: ObservableObject {
     var wallpaperDirectory: URL { directory.appendingPathComponent("wallpapers", isDirectory: true) }
     var memoDirectory: URL { directory.appendingPathComponent("memos", isDirectory: true) }
     var quickNoteURL: URL { directory.appendingPathComponent("quick-note.txt") }
-    var currencyCacheURL: URL { directory.appendingPathComponent("currency.json") }
 
     /// Writes the starter the first time the feature is switched on. A corrupt file is never
     /// replaced, and a file that already exists is left alone.
     func materialize() {
+        makeFolders()
         guard needsMaterialize, !preserveCorrupt else { return }
         save()
         needsMaterialize = false
+    }
+
+    /// Not in `init`, which runs at launch whether or not the Dock is on.
+    func makeFolders() {
+        for folder in [directory, wallpaperDirectory, memoDirectory] {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
     }
 
     func mutate(_ body: (inout DockDocument) -> Void) {
@@ -75,6 +73,7 @@ final class DockStore: ObservableObject {
 
     private func save() {
         guard !preserveCorrupt else { return }
+        makeFolders()
         do {
             let data = try JSONEncoder().encode(document)
             try data.write(to: fileURL, options: .atomic)

@@ -15,6 +15,14 @@ final class DockSession: NSObject, CLLocationManagerDelegate {
     private let metadataSearch = DockMetadataSearch()
     private var memo: DockVoiceMemo?
     private var lastMailRefresh = Date.distantPast
+    private var pomodoroEnd: Timer?
+    private var asked: [UUID: Asked] = [:]
+
+    /// When a widget last went to the network, and with which settings. Changed settings ask again.
+    private struct Asked {
+        var at: Date
+        var config: DockWidgetConfig
+    }
 
     init(feature: DockFeature) {
         self.feature = feature
@@ -39,13 +47,17 @@ final class DockSession: NSObject, CLLocationManagerDelegate {
     func stop() {
         timer?.invalidate()
         timer = nil
+        pomodoroEnd?.invalidate()
+        pomodoroEnd = nil
         memo?.stop()
         location?.stopUpdatingLocation()
         location = nil
     }
 
-    func refreshNow() {
+    /// - Parameter force: ask the network again now, because somebody pressed Refresh.
+    func refreshNow(force: Bool = false) {
         guard let feature else { return }
+        if force { asked = [:] }
         let items = feature.store.document.activeProfile.items
         refreshWeather(items, feature: feature)
         refreshConnected(items, feature: feature)
@@ -54,7 +66,6 @@ final class DockSession: NSObject, CLLocationManagerDelegate {
         refreshPhotos(items, feature: feature)
         refreshMail(items, feature: feature)
         refreshNowPlaying(items, feature: feature)
-        checkWater(items, feature: feature)
         checkPomodoro(items, feature: feature)
     }
 
@@ -97,7 +108,7 @@ final class DockSession: NSObject, CLLocationManagerDelegate {
         config.pomodoroRunning = false
         config.pomodoroEndsAt = nil
         feature.updateWidget(itemID) { $0 = config }
-        notify(id: "dock.pomodoro", title: "Pomodoro", body: phase == "focus" ? "Break" : "Focus")
+        notify(id: "dock.pomodoro", title: "Pomodoro", body: phase == "focus" ? "Time for a break." : "Back to it.")
     }
 
     func togglePomodoro(itemID: UUID) {
@@ -113,14 +124,11 @@ final class DockSession: NSObject, CLLocationManagerDelegate {
             config.pomodoroEndsAt = Date().addingTimeInterval(config.pomodoroRemaining)
         }
         feature.updateWidget(itemID) { $0 = config }
+        schedulePomodoroEnd()
     }
 
     func skipPomodoro(itemID: UUID) {
         finishPomodoro(itemID: itemID)
-    }
-
-    func markWater(itemID: UUID) {
-        feature?.updateWidget(itemID) { $0.waterLastDone = Date() }
     }
 
     func completeReminder(id: String) {
@@ -150,8 +158,15 @@ final class DockSession: NSObject, CLLocationManagerDelegate {
 
     // MARK: - Pieces
 
+    private func isDue(_ item: DockItem, _ widget: DockWidget) -> Bool {
+        if let last = asked[item.id], last.config == widget.config,
+           Date().timeIntervalSince(last.at) < DockMetrics.refreshInterval { return false }
+        asked[item.id] = Asked(at: Date(), config: widget.config)
+        return true
+    }
+
     private func refreshWeather(_ items: [DockItem], feature: DockFeature) {
-        guard let item = widget(items, .weather) else { return }
+        guard let item = widget(items, .weather), isDue(item.item, item.widget) else { return }
         let config = item.widget.config
         if config.useLocation {
             requestLocation { [weak self] location in
@@ -216,10 +231,10 @@ final class DockSession: NSObject, CLLocationManagerDelegate {
         for item in items {
             guard case .widget(let widget) = item.kind, let service = widget.kind.account else { continue }
             guard feature.accounts.hasToken(for: service) else {
-                feature.phases[item.id] = .needsToken("Add a \(service.title) token in Dock settings")
+                feature.phases[item.id] = DockWidgetPhase.forConnected(hasToken: false, service: service.title)
                 continue
             }
-            guard let credential = feature.accounts.credential(for: service) else { continue }
+            guard let credential = feature.accounts.credential(for: service), isDue(item, widget) else { continue }
             if feature.metrics[item.id] == nil { feature.phases[item.id] = .loading }
             let kind = widget.kind
             let repo = widget.config.repo
@@ -237,11 +252,7 @@ final class DockSession: NSObject, CLLocationManagerDelegate {
                     }
                 } catch {
                     await MainActor.run {
-                        if feature.metrics[item.id] != nil {
-                            feature.phases[item.id] = .failed("Offline")
-                        } else {
-                            feature.phases[item.id] = .failed("Offline")
-                        }
+                        feature.phases[item.id] = .failed("Offline")
                     }
                 }
             }
@@ -277,7 +288,7 @@ final class DockSession: NSObject, CLLocationManagerDelegate {
 
     private func refreshMail(_ items: [DockItem], feature: DockFeature) {
         guard widget(items, .mail) != nil else { return }
-        if feature.mailCount != nil, Date().timeIntervalSince(lastMailRefresh) < DockTheme.mailInterval {
+        if feature.mailCount != nil, Date().timeIntervalSince(lastMailRefresh) < DockMetrics.mailInterval {
             return
         }
         lastMailRefresh = Date()
@@ -291,21 +302,6 @@ final class DockSession: NSObject, CLLocationManagerDelegate {
         DockNowPlayingClient.fetch { track in
             DispatchQueue.main.async { feature.nowPlaying = track }
         }
-    }
-
-    private func checkWater(_ items: [DockItem], feature: DockFeature) {
-        guard let item = widget(items, .water) else { return }
-        let minutes = item.widget.config.waterMinutes
-        let last = item.widget.config.waterLastDone
-        guard let last else {
-            feature.updateWidget(item.item.id) { $0.waterLastDone = Date() }
-            return
-        }
-        guard Date().timeIntervalSince(last) >= TimeInterval(minutes * 60) else { return }
-        let idle = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .mouseMoved)
-        guard !DockIdle.isIdle(secondsSinceInput: idle) else { return }
-        notify(id: "dock.water", title: "Drink water", body: "It’s been \(minutes) minutes.")
-        feature.updateWidget(item.item.id) { $0.waterLastDone = Date() }
     }
 
     private func reconcilePomodoro() {
@@ -334,6 +330,20 @@ final class DockSession: NSObject, CLLocationManagerDelegate {
             else { continue }
             finishPomodoro(itemID: item.id)
         }
+        schedulePomodoroEnd()
+    }
+
+    /// The tick is every 30 seconds, and a break that starts half a minute late is a broken timer.
+    private func schedulePomodoroEnd() {
+        pomodoroEnd?.invalidate()
+        let ends = feature?.store.document.activeProfile.items.compactMap { item -> Date? in
+            guard case .widget(let widget) = item.kind, widget.config.pomodoroRunning else { return nil }
+            return widget.config.pomodoroEndsAt
+        }
+        guard let next = ends?.min() else { return pomodoroEnd = nil }
+        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in self?.refreshNow() }
+        RunLoop.main.add(timer, forMode: .common)
+        pomodoroEnd = timer
     }
 
     private func notify(id: String, title: String, body: String) {
