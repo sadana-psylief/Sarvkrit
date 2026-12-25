@@ -71,4 +71,26 @@ final class SettingsPageRenderTests: XCTestCase {
         XCTAssertFalse(keepAwake.isRunning)
         XCTAssertEqual(keepAwake.duration, .twoHours)
     }
+
+    /// Whatever sits above a page's scrolling part counts towards how small the window can be. Text that
+    /// won't be squeezed makes that enormous, and then everything is drawn outside the window.
+    func testNoPageMakesTheWindowTallerThanItsMinimum() throws {
+        for isNew in [true, false] {
+            let app = appState(try XCTUnwrap(UserDefaults(suiteName: "pages.\(UUID())")))
+            app.hasCompletedOnboarding = !isNew
+            for pane in isNew ? [nil] : app.features.map({ Optional($0.id) }) {
+                app.pendingSidebarSelection = pane
+                let window = NSWindow(contentRect: CGRect(origin: .zero, size: Theme.Size.windowDefault),
+                                      styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                let host = NSHostingView(rootView: MainWindowView().environmentObject(app))
+                window.contentView = host
+                window.orderFrontRegardless()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+                XCTAssertLessThanOrEqual(host.fittingSize.height, Theme.Size.windowDefault.height + 60,
+                                         pane ?? "first run")
+                window.close()
+            }
+        }
+    }
 }

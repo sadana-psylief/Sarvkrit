@@ -9,17 +9,20 @@ struct OnboardingView: View {
     var onFinish: () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
+        Form {
             if let notch = app.features.compactMap({ $0 as? NotchFeature }).first,
                let keepAwake = app.features.compactMap({ $0 as? KeepAwakeFeature }).first {
-                NotchTrial(notch: notch, keepAwake: keepAwake)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding([.horizontal, .top], Theme.Space.xl)
+                // In the form, so it scrolls with it. Above it, the text would set how small the window
+                // can be, and that came to 1,820 points.
+                Section {
+                    NotchTrial(notch: notch, keepAwake: keepAwake)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-            Form { access }
-                .formStyle(.grouped)
-                .scrollContentBackground(.hidden)
+            access
         }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
         .background(Theme.Palette.paper)
         .navigationTitle("Set Up Sarvkrit")
     }
