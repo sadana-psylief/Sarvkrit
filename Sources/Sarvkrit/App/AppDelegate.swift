@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         observeDuplicateLaunches()
         wireClipboardPicker()
         wireShelf()
+        wireDock()
         wireCutPasteToasts()
         wireScreenshots()
         wireRecording()
@@ -327,6 +328,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if armed { NotchController.shared.dragBegan() } else { NotchController.shared.dragEnded() }
             }
         }
+    }
+
+    private func wireDock() {
+        guard let dock = AppState.shared.features
+            .compactMap({ $0 as? DockFeature }).first else { return }
+        DockController.shared.configure(feature: dock)
     }
 
     /// The clipboard feature raises the picker through a closure so it never has to know about the

@@ -147,6 +147,9 @@ final class FeatureCategoryTests: XCTestCase {
                 "ai-prompts",
                 // Both carry a rebindable shortcut.
                 "ai-custom-prompt", "ai-quick-question",
+                // The Dock is a layout, a library and a set of accounts. None of that fits the
+                // generic title / toggle / prose pane.
+                "dock",
             ]
             for feature in features {
                 let custom = feature.makeDetailView()
