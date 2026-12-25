@@ -2,16 +2,18 @@
 
 The things macOS does differently than you'd expect — fixed. A menu bar app.
 
-Twenty-nine features, each an independent toggle you can turn on or off at any time. Nothing runs
+![Three notches side by side. A marigold line round the first shows Keep Awake with 1 hour 12 minutes left; a red line round the second shows a recording at 2:24 with pause and stop; the third says Drop to keep it here.](docs/images/notch.png)
+
+Thirty features, each an independent toggle you can turn on or off at any time. Nothing runs
 unless you switch it on, and turning something off stops it immediately.
 
 ```
 Keyboard  ·  Clipboard  ·  Windows  ·  Capture  ·  Files  ·  Sound  ·  System  ·  AI
 ```
 
-Click the menu bar icon and you get a panel per thing worth looking at — what the machine is doing,
-the network, the disks, where the power is going, the volume of each app, the brightness of each
-screen — rather than a list of switches. The switches are all still there, on their own tab.
+Click the menu bar icon to see what is happening now: whether your Mac is being kept awake, how hard
+it is working, and a row with its current reading for everything you've switched on. Click a row to
+open it. Every switch is under **Features**, at the bottom of the list.
 
 ---
 
@@ -400,7 +402,7 @@ your Mac; if that happens, Sarvkrit tells you on next launch and offers to put i
 
 #### Notch
 
-A thin line around your Mac's notch while Sarvkrit is busy. **Red** while you record, and **orange**
+A thin line around your Mac's notch while Sarvkrit is busy. **Red** while you record, and **marigold**
 for the time left on Keep Awake, getting shorter as it runs out. Point at it to open it: pause, stop
 or discard a recording, or turn Keep Awake off. Short messages appear there too, instead of floating
 lower on the screen.
@@ -414,8 +416,8 @@ and is the one part that needs Accessibility access.
 
 When nothing is running, nothing is drawn. It opens downwards and is only ever as wide as the notch,
 so it never covers your menu bar icons. On a display without a notch, the line sits just under the
-menu bar, and a recording keeps its usual floating controls. It never appears in your screenshots or recordings, and Keep Awake's line stays hidden in
-full screen. Off until you switch it on.
+menu bar, and a recording keeps its usual floating controls. It never appears in your screenshots or
+recordings, and Keep Awake's line stays hidden in full screen. Off until you switch it on.
 
 #### Water Reminder
 
@@ -869,7 +871,7 @@ release exists, or the page claims a version the download does not serve.
 ### Adding a feature
 
 One file under `Sources/Sarvkrit/Features/`, conforming to `Feature`, plus one line in
-`FeatureRegistry.makeAll()`. The tray tab, the sidebar, the detail pane, persistence and permission
+`FeatureRegistry.makeAll()`. The menu panel, the sidebar, the detail pane, persistence and permission
 gating all pick it up with no further edits.
 
 Put the decision logic in a pure `enum` or `struct` with no `CGEvent`, pasteboard or filesystem

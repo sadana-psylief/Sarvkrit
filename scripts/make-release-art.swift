@@ -9,8 +9,8 @@
 // release notes are then the same views the tests assert on, and they cannot drift from the app
 // without a test noticing first.
 //
-// Saffron lives in scripts/make-icon.swift and is repeated here rather than shared, for the same
-// reason it is stated there: two standalone scripts with no build system between them.
+// The colours are the app's own, from `Theme.Tone`, repeated here because nothing builds the two
+// together.
 import AppKit
 import CoreGraphics
 import Foundation
@@ -18,12 +18,16 @@ import Foundation
 let previewDir = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "build/preview"
 let outDir = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "docs/images"
 
-let saffron = CGColor(srgbRed: 0.980, green: 0.694, blue: 0.216, alpha: 1)
-let ember = CGColor(srgbRed: 0.851, green: 0.400, blue: 0.043, alpha: 1)
-let paper = CGColor(srgbRed: 0.976, green: 0.969, blue: 0.957, alpha: 1)
-let paperEdge = CGColor(srgbRed: 0.937, green: 0.925, blue: 0.906, alpha: 1)
-let ink = NSColor(srgbRed: 0.13, green: 0.12, blue: 0.11, alpha: 1)
-let inkSoft = NSColor(srgbRed: 0.42, green: 0.40, blue: 0.38, alpha: 1)
+func hex(_ value: UInt32) -> CGColor {
+    CGColor(srgbRed: CGFloat(value >> 16 & 0xFF) / 255, green: CGFloat(value >> 8 & 0xFF) / 255,
+            blue: CGFloat(value & 0xFF) / 255, alpha: 1)
+}
+
+let marigold = hex(0xE58325)
+let paper = hex(0xFBF7F1)
+let ground = hex(0xEFE6DA)
+let ink = NSColor(cgColor: hex(0x2A2119))!
+let inkQuiet = NSColor(cgColor: hex(0x7D6E5E))!
 
 func load(_ name: String) -> CGImage? {
     let path = "\(previewDir)/\(name).png"
@@ -53,22 +57,11 @@ func write(_ ctx: CGContext, to name: String) {
     print("wrote \(path) (\(ctx.width)x\(ctx.height))")
 }
 
-/// The warm ground every piece of this art shares, plus a saffron bloom in one corner so the set
-/// reads as one family rather than three screenshots that happen to be the same width.
-func paint(ground ctx: CGContext, _ rect: CGRect, bloomAt corner: CGPoint) {
-    let space = CGColorSpace(name: CGColorSpace.sRGB)!
-    ctx.drawLinearGradient(
-        CGGradient(colorsSpace: space, colors: [paper, paperEdge] as CFArray, locations: [0, 1])!,
-        start: CGPoint(x: rect.minX, y: rect.maxY), end: CGPoint(x: rect.minX, y: rect.minY),
-        options: [])
-    ctx.saveGState()
-    ctx.drawRadialGradient(
-        CGGradient(colorsSpace: space,
-                   colors: [saffron.copy(alpha: 0.30)!, saffron.copy(alpha: 0)!] as CFArray,
-                   locations: [0, 1])!,
-        startCenter: corner, startRadius: 0,
-        endCenter: corner, endRadius: rect.width * 0.62, options: [])
-    ctx.restoreGState()
+/// The plain warm ground every piece of this art shares. Paper panels need it a shade darker than
+/// themselves, or they have no edge.
+func paint(ground ctx: CGContext, _ rect: CGRect, _ colour: CGColor = ground) {
+    ctx.setFillColor(colour)
+    ctx.fill(rect)
 }
 
 /// Draws `image` with a rounded clip and a soft drop shadow, the way the app's own panels sit on
@@ -112,18 +105,17 @@ let cardPad: CGFloat = 96
 
 /// - Parameter maxScale: sources are already 2x renders, so anything above a little enlargement
 ///   would be visibly soft. Capped rather than stretched to fill.
-func card(_ image: CGImage, named name: String, maxScale: CGFloat = 1.6) {
+/// - Parameter framed: false for something that already has its own edge and shadow.
+func card(_ image: CGImage, named name: String, maxScale: CGFloat = 1.6, framed: Bool = true) {
     let available = cardWidth - cardPad * 2
     let scale = min(maxScale, available / CGFloat(image.width))
     let size = CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
     let height = size.height + cardPad * 2
     let ctx = context(Int(cardWidth), Int(height.rounded()))
     let bounds = CGRect(x: 0, y: 0, width: cardWidth, height: height)
-    paint(ground: ctx, bounds, bloomAt: CGPoint(x: cardWidth * 0.14, y: height))
-    place(image, in: ctx,
-          at: CGRect(x: (cardWidth - size.width) / 2, y: cardPad,
-                     width: size.width, height: size.height),
-          radius: 24 * scale)
+    paint(ground: ctx, bounds)
+    let frame = CGRect(x: (cardWidth - size.width) / 2, y: cardPad, width: size.width, height: size.height)
+    if framed { place(image, in: ctx, at: frame, radius: 24 * scale) } else { ctx.draw(image, in: frame) }
     write(ctx, to: name)
 }
 
@@ -150,8 +142,7 @@ func stackedCard(_ top: CGImage, _ bottom: CGImage, named name: String,
 
     let height = cardPad * 2 + topSize.height + gap + bottomSize.height
     let ctx = context(Int(cardWidth), Int(height.rounded()))
-    paint(ground: ctx, CGRect(x: 0, y: 0, width: cardWidth, height: height),
-          bloomAt: CGPoint(x: cardWidth * 0.14, y: height))
+    paint(ground: ctx, CGRect(x: 0, y: 0, width: cardWidth, height: height))
     place(cropped, in: ctx,
           at: CGRect(x: cardPad, y: height - cardPad - topSize.height,
                      width: topSize.width, height: topSize.height),
@@ -164,14 +155,33 @@ func stackedCard(_ top: CGImage, _ bottom: CGImage, named name: String,
 }
 
 // The capture bar is the one thing every screenshot starts with, so it leads.
-if let bar = load("confirm-bar-area") { card(bar, named: "capture.png") }
+if let bar = load("confirm-bar-area") { card(bar, named: "capture.png", framed: false) }
 // `cropping` measures from the top of the CGImage, which is where the two toolbar rows end at
 // 202px; the rest of that render is the placeholder canvas and the zoom bar under it.
 if let chrome = load("editor-text-NSAppearanceNameAqua"), let markup = load("markup-composite") {
     stackedCard(chrome, markup, named: "editor.png", topCrop: 202, bottomWidth: 1200)
 }
-// The whole dropdown, not just a panel: header, strip, live readings and the menu rows under it.
-if let panel = load("menu-system-light") { card(panel, named: "dashboard.png", maxScale: 1.35) }
+// Made-up readings, so a release never publishes how full somebody's disk is.
+if let panel = load("menu-sample-light") { card(panel, named: "dashboard.png", maxScale: 1.35) }
+
+/// The notch in three states, cut out of their stand-in desktops and hung from the top of one card.
+func notchCard(_ names: [String], named name: String) {
+    let images = names.compactMap(load)
+    guard images.count == names.count, let first = images.first else { return }
+    let scale: CGFloat = 1.15
+    let size = CGSize(width: CGFloat(first.width) * scale, height: CGFloat(first.height) * scale)
+    let ctx = context(Int(cardWidth), Int(size.height))
+    let step = cardWidth / CGFloat(images.count)
+    for (index, image) in images.enumerated() {
+        let cell = CGRect(x: step * CGFloat(index), y: 0, width: step, height: size.height)
+        ctx.saveGState()
+        ctx.clip(to: cell)
+        ctx.draw(image, in: CGRect(x: cell.midX - size.width / 2, y: 0, width: size.width, height: size.height))
+        ctx.restoreGState()
+    }
+    write(ctx, to: name)
+}
+notchCard(["notch-awake-open", "notch-recording-open", "notch-drop-over"], named: "notch.png")
 
 // MARK: - DMG background
 //
@@ -190,47 +200,34 @@ func dmgBackground(scale: CGFloat) -> CGContext {
     let w = dmgSize.width * scale, h = dmgSize.height * scale
     let ctx = context(Int(w), Int(h))
     let bounds = CGRect(x: 0, y: 0, width: w, height: h)
-    paint(ground: ctx, bounds, bloomAt: CGPoint(x: w * 0.08, y: h * 1.02))
-
-    // A second bloom on the far side, so the arrow between the icons crosses a warm field rather
-    // than fading into a flat corner.
-    ctx.drawRadialGradient(
-        CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
-                   colors: [ember.copy(alpha: 0.12)!, ember.copy(alpha: 0)!] as CFArray,
-                   locations: [0, 1])!,
-        startCenter: CGPoint(x: w * 0.98, y: 0), startRadius: 0,
-        endCenter: CGPoint(x: w * 0.98, y: 0), endRadius: w * 0.5, options: [])
+    paint(ground: ctx, bounds, paper)
 
     text("Sarvkrit", .systemFont(ofSize: 34 * scale, weight: .semibold), ink, in: ctx,
          at: CGPoint(x: 0, y: h - 74 * scale), centredOn: w)
     text("The things macOS does differently than you’d expect. Fixed.",
-         .systemFont(ofSize: 14 * scale, weight: .regular), inkSoft, in: ctx,
+         .systemFont(ofSize: 14 * scale, weight: .regular), inkQuiet, in: ctx,
          at: CGPoint(x: 0, y: h - 100 * scale), centredOn: w)
 
-    // The arrow, in the gap between the two icons and nowhere near either.
+    // One line from the app to the folder, in the gap between the two icons and nowhere near either.
     let y = (h - iconCentreFromTop * scale)
     let from = (appIconX + 84) * scale, to = (dropIconX - 84) * scale
-    ctx.setStrokeColor(ember.copy(alpha: 0.55)!)
+    ctx.setStrokeColor(marigold)
     ctx.setLineWidth(3 * scale)
     ctx.setLineCap(.round)
-    ctx.setLineDash(phase: 0, lengths: [10 * scale, 9 * scale])
+    ctx.setLineJoin(.round)
     ctx.move(to: CGPoint(x: from, y: y))
-    ctx.addLine(to: CGPoint(x: to - 12 * scale, y: y))
+    ctx.addLine(to: CGPoint(x: to, y: y))
+    ctx.move(to: CGPoint(x: to - 11 * scale, y: y + 11 * scale))
+    ctx.addLine(to: CGPoint(x: to, y: y))
+    ctx.addLine(to: CGPoint(x: to - 11 * scale, y: y - 11 * scale))
     ctx.strokePath()
-    ctx.setLineDash(phase: 0, lengths: [])
-    ctx.setFillColor(ember.copy(alpha: 0.75)!)
-    ctx.move(to: CGPoint(x: to + 4 * scale, y: y))
-    ctx.addLine(to: CGPoint(x: to - 16 * scale, y: y + 10 * scale))
-    ctx.addLine(to: CGPoint(x: to - 16 * scale, y: y - 10 * scale))
-    ctx.closePath()
-    ctx.fillPath()
 
     text("Drag Sarvkrit into Applications",
-         .systemFont(ofSize: 13 * scale, weight: .medium), inkSoft, in: ctx,
+         .systemFont(ofSize: 13 * scale, weight: .medium), ink, in: ctx,
          at: CGPoint(x: 0, y: 54 * scale), centredOn: w)
-    text("Twenty-eight features. Nothing runs unless you switch it on.",
+    text("Nothing runs unless you switch it on.",
          .systemFont(ofSize: 11 * scale, weight: .regular),
-         inkSoft.withAlphaComponent(0.8), in: ctx,
+         inkQuiet, in: ctx,
          at: CGPoint(x: 0, y: 32 * scale), centredOn: w)
     return ctx
 }

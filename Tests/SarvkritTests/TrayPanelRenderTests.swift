@@ -170,6 +170,29 @@ final class TrayPanelRenderTests: XCTestCase {
         }
     }
 
+    /// The panel the release pictures use. The readings are made up: the other drawings show the real
+    /// disk, speakers and screens of whoever ran the tests.
+    func testThePanelLaysOutWithSampleReadings() throws {
+        let (app, sources) = try state(on: ["system-monitor", "shelf", "clipboard-history"])
+        let gigabyte: UInt64 = 1_000_000_000
+        sources.monitor.deactivate()
+        for load in stride(from: 12.0, through: 34, by: 2) {
+            sources.monitor.apply(SystemSnapshot(
+                cpu: CPUSample(celsius: 46, usage: load, coreCount: 10),
+                gpu: GPUSample(usage: load / 2, celsius: 41),
+                power: PowerSample(source: .battery, watts: -9),
+                battery: BatterySample(percent: 82, isCharging: false, isPresent: true),
+                memory: MemorySample(used: 9 * gigabyte, pressure: .normal, total: 16 * gigabyte),
+                disk: DiskSample(used: 180 * gigabyte, total: 500 * gigabyte, readPerSecond: 0, writePerSecond: 0),
+                network: NetworkSample(downloadPerSecond: 2_400_000, uploadPerSecond: 180_000)))
+        }
+        for scheme in [ColorScheme.light, .dark] {
+            let rep = try snapshot(menu(app, sources, tools: QuickAction.allCases), scheme: scheme)
+            XCTAssertEqual(sources.monitor.reading.snapshot.battery?.percent, 82, "a real reading got in")
+            try write(rep, named: "menu-sample-\(scheme == .dark ? "dark" : "light")")
+        }
+    }
+
     /// A monitor that has actually sampled this Mac, three times, so rates and history exist.
     ///
     /// Every rate is `nil` on the first sample — a rate needs two — so a panel rendered against a
