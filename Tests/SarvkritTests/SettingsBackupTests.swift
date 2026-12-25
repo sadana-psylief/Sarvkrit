@@ -60,6 +60,9 @@ final class SettingsBackupTests: XCTestCase {
         let openPath = OpenPathStore(defaults: defaults)
         openPath.roots = ["~/code"]
         openPath.shortcut = shortcut
+        let colours = ColourPickerStore(defaults: defaults)
+        colours.format = .hsl
+        colours.shortcut = shortcut
         AIPromptStore(defaults: defaults).prompts = [
             AIPrompt(name: "Formal", instruction: "Make it formal.", shortcut: shortcut),
         ]

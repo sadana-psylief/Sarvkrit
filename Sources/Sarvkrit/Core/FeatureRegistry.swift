@@ -19,6 +19,7 @@ enum FeatureRegistry {
             ScreenshotFeature(),
             ScreenRecordingFeature(),
             PinToScreenFeature(),
+            ColourPickerFeature(),
             OutputSwitcherFeature(),
             MuteMicrophoneFeature(),
             MusicBlockerFeature(),
