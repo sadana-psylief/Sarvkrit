@@ -59,12 +59,17 @@ struct MenuPanelFrame<Content: View>: View {
     let onHeight: (CGFloat) -> Void
     @ViewBuilder var content: Content
 
+    private static var outline: RoundedRectangle {
+        RoundedRectangle(cornerRadius: Theme.Radius.sheet, style: .continuous)
+    }
+
     var body: some View {
         content
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self, of: \.size.height, action: onHeight)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(.regularMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sheet, style: .continuous))
+            .background(Theme.Palette.paper)
+            .clipShape(Self.outline)
+            .overlay(Self.outline.strokeBorder(Theme.Palette.hairline))
     }
 }

@@ -3,7 +3,7 @@ import SwiftUI
 /// Written once, renders any `Feature`. Adding a feature never touches this file.
 ///
 /// Deliberately observes nothing. It used to hold an `@EnvironmentObject` on `AppState` for the
-/// generic pane's sake, which meant every unrelated AppState change — including a tray tab click
+/// generic pane's sake, which meant every unrelated AppState change — including a switch in the menu panel
 /// in the other window — re-ran this body and rebuilt whichever custom pane was open. The generic
 /// pane keeps the observation it actually needs; the wrapper doesn't.
 struct FeatureDetailView: View {

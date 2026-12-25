@@ -113,7 +113,7 @@ final class NotchPriorityTests: XCTestCase {
 
     func testEachActionBelongsToARealFeature() {
         let ids = Set(FeatureRegistry.makeAll().map(\.id))
-        for action in NotchAction.allCases {
+        for action in QuickAction.allCases {
             XCTAssertTrue(ids.contains(action.featureID), "\(action) would never appear")
         }
     }
@@ -348,8 +348,8 @@ final class NotchRenderTests: XCTestCase {
             ("awake", .init(line: .countdown(countdown))),
             ("awake-open", .init(line: .countdown(countdown), ledge: .keepAwake(countdown, []))),
             ("awake-actions", .init(line: .countdown(countdown),
-                                    ledge: .keepAwake(countdown, NotchAction.allCases))),
-            ("actions", .init(ledge: .actions(NotchAction.allCases))),
+                                    ledge: .keepAwake(countdown, QuickAction.allCases))),
+            ("actions", .init(ledge: .actions(QuickAction.allCases))),
             ("actions-two", .init(ledge: .actions([.capture, .shelf]))),
             ("drop-elsewhere", .init(line: .drop(isOver: false))),
             ("drop-over", .init(line: .drop(isOver: true), ledge: .drop)),

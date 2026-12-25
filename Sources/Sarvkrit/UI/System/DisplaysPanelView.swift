@@ -7,7 +7,7 @@ struct DisplaysPanelView: View {
     var body: some View {
         SettingsModule {
             if feature.displays.isEmpty {
-                FootnoteRow(text: "No displays found", symbolName: "display")
+                FootnoteRow(text: "No displays found")
             } else {
                 ForEach(Array(feature.displays.enumerated()), id: \.element.id) { index, display in
                     if index > 0 { ModuleSeparator() }
@@ -24,9 +24,7 @@ struct DisplaysPanelView: View {
         let level = feature.levels[display.id]
 
         return HStack(spacing: Theme.Space.md) {
-            FeatureIconTile(
-                symbolName: display.isBuiltIn ? "laptopcomputer" : "display",
-                isOn: (level ?? 0) > 0.5)
+            RowIcon(symbolName: display.isBuiltIn ? "laptopcomputer" : "display")
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(display.name)
@@ -35,9 +33,9 @@ struct DisplaysPanelView: View {
                 Text(level.map { "\(Int(($0 * 100).rounded()))%" } ?? MetricFormatting.placeholder)
                     .font(.system(size: Theme.Typography.caption))
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.Palette.inkQuiet)
             }
-            .frame(width: 130, alignment: .leading)
+            .frame(width: 120, alignment: .leading)
 
             if let level, channel != .unavailable {
                 Slider(
@@ -67,10 +65,10 @@ struct DisplaysPanelView: View {
         if let text = feature.explanation(for: display) {
             Text(text)
                 .font(.system(size: 9))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Theme.Palette.inkQuiet)
                 .lineLimit(1)
                 .help(text)
-                .padding(.leading, Theme.Metrics.rowInset + Theme.Size.iconTile + Theme.Space.md)
+                .padding(.leading, Theme.Metrics.rowInset + Theme.Metrics.iconColumn + Theme.Space.md)
                 .padding(.bottom, 2)
         }
     }

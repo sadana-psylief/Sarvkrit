@@ -242,33 +242,30 @@ final class SystemMonitorFeature: Feature, ObservableObject {
         AnyView(SystemMonitorDetailView(feature: self))
     }
 
-    /// Every reading, as its own panel in the Sarvkrit menu.
-    ///
-    /// This is where the readings live. The monitor deliberately adds no status item of its own —
-    /// Sarvkrit is one menu bar icon — so the dropdown is the place the full set is shown, and the
-    /// menu bar text beside the icon is only ever a summary.
-    ///
-    /// Four panels, not one. Seven readings in a single card is a list you scan rather than an
-    /// instrument you read, and a 420pt window holds one card comfortably and four badly.
-    ///
-    /// All four appear together whenever the monitor is on, including for metrics the user has
-    /// switched off — those render dimmed with a dash. Which metrics are enabled is state inside
-    /// this object, and SwiftUI does not observe through a nested `ObservableObject`, so a strip
-    /// that added and removed tabs per metric would go stale the moment one was toggled in the
-    /// settings window.
+    static let systemPanelID = "system"
+
+    /// Four pages, all there whenever the monitor is on. A reading that is switched off is dimmed on its
+    /// page. Adding and removing pages with it would need somebody watching this object to notice.
     @MainActor
     func trayPanels() -> [TrayPanel] {
         [
-            TrayPanel(id: "system", title: "System", symbolName: "cpu") {
+            TrayPanel(id: Self.systemPanelID, title: "System", symbolName: "cpu") {
                 SystemPanelView(feature: self)
             },
-            TrayPanel(id: "network", title: "Network", symbolName: "globe") {
+            TrayPanel(id: "network", title: "Network", symbolName: "globe", accessory: LiveValue(source: self) {
+                $0.reading.snapshot.network?.downloadPerSecond.map { "↓ \(MetricFormatting.bytesPerSecond($0))" }
+            }) {
                 NetworkPanelView(feature: self)
             },
-            TrayPanel(id: "disks", title: "Disks", symbolName: "internaldrive") {
+            TrayPanel(id: "disks", title: "Disks", symbolName: "internaldrive", accessory: LiveValue(source: self) {
+                $0.reading.snapshot.disk.map { "\(MetricFormatting.bytes($0.total - min($0.used, $0.total))) free" }
+            }) {
                 DisksPanelView(feature: self)
             },
-            TrayPanel(id: "power", title: "Power", symbolName: "bolt") {
+            TrayPanel(id: "power", title: "Power", symbolName: "bolt", accessory: LiveValue(source: self) {
+                guard let battery = $0.reading.snapshot.battery, battery.isPresent else { return nil }
+                return MetricFormatting.percent(battery.percent)
+            }) {
                 PowerPanelView(feature: self)
             },
         ]

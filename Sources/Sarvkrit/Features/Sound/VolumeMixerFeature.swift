@@ -171,7 +171,7 @@ final class VolumeMixerFeature: Feature, ObservableObject {
     /// Shares the Sound panel with the output switcher — see `OutputSwitcherFeature.trayPanels()`.
     @MainActor
     func trayPanels() -> [TrayPanel] {
-        [TrayPanel(id: "sound", title: "Sound", symbolName: "slider.horizontal.3") {
+        [TrayPanel(id: "sound", title: "Sound", symbolName: "speaker.wave.2") {
             VolumeMixerTrayView(feature: self)
         }]
     }

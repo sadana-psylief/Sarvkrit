@@ -3,9 +3,7 @@ import SwiftUI
 import XCTest
 @testable import Sarvkrit
 
-/// The strip's composition rules. Successor to `TrayTabTests`, which pinned the same contracts back
-/// when a tab was a `FeatureCategory`: General last, an empty group never gets a tab, a remembered
-/// selection is restored, a vanished one falls back, and a same-value write publishes nothing.
+/// How features' pages are put together. Which one shows is `MenuBarView`'s to decide.
 final class TrayPanelTests: XCTestCase {
 
     private func makeState(features: [Feature], defaults: UserDefaults) -> AppState {
@@ -19,35 +17,6 @@ final class TrayPanelTests: XCTestCase {
 
     private func panel(_ id: String, title: String? = nil, symbol: String = "circle") -> TrayPanel {
         TrayPanel(id: id, title: title ?? id.capitalized, symbolName: symbol) { EmptyView() }
-    }
-
-    private var features: TrayPanel { panel(TrayPanel.featuresID, title: "Features") }
-    private var general: TrayPanel { panel(TrayPanel.generalID, title: "General") }
-
-    // MARK: - Composition
-
-    func testGeneralIsAlwaysLast() {
-        let strip = TrayPanel.strip(
-            contributed: [panel("keep-awake"), panel("system")],
-            features: features, general: general)
-        XCTAssertEqual(strip.map(\.id), ["keep-awake", "system", "features", "general"])
-    }
-
-    func testFeaturesAndGeneralExistWithNothingSwitchedOn() {
-        // Turning something back on has to remain reachable from the menu, whatever is off.
-        let strip = TrayPanel.strip(contributed: [], features: features, general: general)
-        XCTAssertEqual(strip.map(\.id), ["features", "general"])
-    }
-
-    func testEveryPanelHasATitleAndSymbol() {
-        // The tabs are icons only, so a missing title is a tab no VoiceOver user can identify.
-        let strip = TrayPanel.strip(
-            contributed: [panel("system"), panel("sound")],
-            features: features, general: general)
-        for panel in strip {
-            XCTAssertFalse(panel.title.isEmpty, panel.id)
-            XCTAssertFalse(panel.symbolName.isEmpty, panel.id)
-        }
     }
 
     // MARK: - Merging
@@ -83,38 +52,28 @@ final class TrayPanelTests: XCTestCase {
         XCTAssertEqual(merged.map(\.id), ["sound", "system"])
     }
 
+    @MainActor
+    func testAMergedRowShowsWhicheverContributorHasSomethingToShow() {
+        let silent = panel("sound")
+        let speaking = TrayPanel(id: "sound", title: "Sound", symbolName: "circle", accessory: Text("Speakers")) {
+            EmptyView()
+        }
+        XCTAssertNotNil(TrayPanel.merged([silent, speaking]).first?.accessory)
+        XCTAssertNil(TrayPanel.merged([silent, silent]).first?.accessory)
+    }
+
+    func testEveryPageHasANameForItsRow() {
+        MainActor.assumeIsolated {
+            for page in FeatureRegistry.makeAll().flatMap({ $0.trayPanels() }) {
+                XCTAssertFalse(page.title.isEmpty, page.id)
+                XCTAssertNotNil(NSImage(systemSymbolName: page.symbolName, accessibilityDescription: nil), page.id)
+            }
+        }
+    }
+
     func testMergingLeavesDistinctPanelsAlone() {
         let ids = ["keep-awake", "sound", "system", "network"]
         XCTAssertEqual(TrayPanel.merged(ids.map { panel($0) }).map(\.id), ids)
-    }
-
-    // MARK: - Resolving a remembered selection
-
-    func testARememberedPanelIsRestored() {
-        let strip = TrayPanel.strip(
-            contributed: [panel("keep-awake"), panel("system")],
-            features: features, general: general)
-        XCTAssertEqual(TrayPanel.resolve(storedID: "system", available: strip), "system")
-    }
-
-    func testAPanelThatNoLongerExistsFallsBackToTheFirst() {
-        // Switching System Monitor off while standing on its panel is the ordinary way to reach
-        // this, not an edge case.
-        let strip = TrayPanel.strip(
-            contributed: [panel("keep-awake")], features: features, general: general)
-        XCTAssertEqual(TrayPanel.resolve(storedID: "system", available: strip), "keep-awake")
-    }
-
-    func testNoRememberedPanelOpensOnTheFirst() {
-        let strip = TrayPanel.strip(
-            contributed: [panel("system")], features: features, general: general)
-        XCTAssertEqual(TrayPanel.resolve(storedID: nil, available: strip), "system")
-        XCTAssertEqual(TrayPanel.resolve(storedID: "garbage", available: strip), "system")
-    }
-
-    func testResolvingAgainstNothingStillYieldsAPanel() {
-        XCTAssertEqual(TrayPanel.resolve(storedID: nil, available: []), TrayPanel.generalID)
-        XCTAssertEqual(TrayPanel.resolve(storedID: "system", available: []), TrayPanel.generalID)
     }
 
     // MARK: - What the registry actually contributes
@@ -157,51 +116,5 @@ final class TrayPanelTests: XCTestCase {
         // its reason in its own header too.
         let owned = FeatureRegistry.makeAll().filter(\.panelIsItsOwnSwitch).map(\.id)
         XCTAssertEqual(owned, ["keep-awake", "water-reminder"])
-    }
-
-    // MARK: - Persistence and publish behaviour
-
-    func testSelectionPersistsAcrossInstances() {
-        let defaults = UserDefaults(suiteName: "traypanel.\(UUID())")!
-        defer { defaults.removePersistentDomain(forName: defaults.description) }
-
-        let state = makeState(features: FeatureRegistry.makeAll(), defaults: defaults)
-        state.selectedTrayTabID = "system"
-
-        let reloaded = makeState(features: FeatureRegistry.makeAll(), defaults: defaults)
-        XCTAssertEqual(reloaded.selectedTrayTabID, "system")
-    }
-
-    func testSelectingTheSamePanelPublishesNothing() {
-        // Same regression AppStateTests pins for the other user-writable properties: SwiftUI writes
-        // back through two-way bindings routinely, and republishing on a same-value write is what
-        // pinned a CPU core earlier in this project.
-        let defaults = UserDefaults(suiteName: "traypanel.\(UUID())")!
-        let state = makeState(features: FeatureRegistry.makeAll(), defaults: defaults)
-        state.selectedTrayTabID = "system"
-
-        var notifications = 0
-        let token = state.objectWillChange.sink { _ in notifications += 1 }
-        defer { token.cancel() }
-
-        state.selectedTrayTabID = "system"
-        state.selectedTrayTabID = "system"
-
-        XCTAssertEqual(notifications, 0)
-    }
-
-    func testChangingPanelPublishesExactlyOnce() {
-        let defaults = UserDefaults(suiteName: "traypanel.\(UUID())")!
-        let state = makeState(features: FeatureRegistry.makeAll(), defaults: defaults)
-        state.selectedTrayTabID = "system"
-
-        var notifications = 0
-        let token = state.objectWillChange.sink { _ in notifications += 1 }
-        defer { token.cancel() }
-
-        state.selectedTrayTabID = "sound"
-
-        XCTAssertEqual(notifications, 1)
-        XCTAssertEqual(state.selectedTrayTabID, "sound")
     }
 }

@@ -31,10 +31,7 @@ struct AudioDeviceTrayView: View {
 
     private func header(for kind: AudioDevice.Kind) -> some View {
         HStack {
-            Text(kind.title.uppercased())
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.tertiary)
-                .kerning(0.4)
+            SectionHeader(kind.title)
             Spacer()
         }
         .padding(.horizontal, Theme.Metrics.rowInset)
@@ -50,7 +47,7 @@ struct AudioDeviceTrayView: View {
             HStack(spacing: Theme.Space.sm) {
                 Image(systemName: "checkmark")
                     .font(.system(size: Theme.Typography.fine, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Theme.Palette.live)
                     .opacity(isCurrent ? 1 : 0)
                     .frame(width: 12)
                 Text(device.name)
@@ -60,12 +57,12 @@ struct AudioDeviceTrayView: View {
                 if feature.preferredUID(for: kind) == device.uid {
                     Image(systemName: "pin.fill")
                         .font(.system(size: 9))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(Theme.Palette.inkQuiet)
                         .help("Switches to this automatically when it's connected")
                 }
             }
             .padding(.horizontal, Theme.Metrics.rowInset)
-            .frame(height: 26)
+            .frame(height: Theme.Metrics.menuRowHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }

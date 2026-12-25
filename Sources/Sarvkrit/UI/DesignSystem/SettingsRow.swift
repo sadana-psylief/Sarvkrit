@@ -11,17 +11,13 @@ struct SettingsRow<Trailing: View>: View {
     let symbolName: String
     let title: String
     var caption: String
-    var captionColor: Color = .secondary
+    var captionColor: Color = Theme.Palette.inkQuiet
     var isHighlighted: Bool = false
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
         HStack(spacing: Theme.Space.md) {
-            FeatureIconTile(
-                symbolName: symbolName,
-                isOn: isHighlighted,
-                size: Theme.Metrics.iconColumn
-            )
+            RowIcon(symbolName: symbolName, isOn: isHighlighted)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
@@ -64,7 +60,7 @@ struct MenuActionRow: View {
                 if let shortcut {
                     Text(shortcut)
                         .font(.system(size: Theme.Typography.body))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.Palette.inkQuiet)
                 }
             }
             .padding(.horizontal, Theme.Metrics.rowInset)
@@ -72,7 +68,7 @@ struct MenuActionRow: View {
             .frame(maxWidth: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                    .fill(isHovering ? AnyShapeStyle(.selection) : AnyShapeStyle(.clear))
+                    .fill(isHovering ? Theme.Palette.hairline : .clear)
             )
             .contentShape(Rectangle())
         }
@@ -80,5 +76,18 @@ struct MenuActionRow: View {
         .onHover { isHovering = $0 }
         .standardMotion(value: isHovering)
         .clickableCursor()
+    }
+}
+
+/// A feature's own switch, for a row that also leads somewhere.
+struct FeatureSwitch: View {
+    let feature: any Feature
+    @EnvironmentObject private var app: AppState
+
+    var body: some View {
+        Toggle(feature.title, isOn: app.binding(for: feature))
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.small)
     }
 }

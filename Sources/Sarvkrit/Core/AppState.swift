@@ -73,21 +73,6 @@ final class AppState: ObservableObject {
         }
     }
 
-    /// Which tray tab to open on. Persisted so the panel comes back where it was left.
-    ///
-    /// Hand-rolled like the rest of the user-writable state here: SwiftUI writes back through
-    /// two-way bindings routinely, and a plain `@Published` republishes on same-value writes —
-    /// which is what pinned a CPU core earlier in this project.
-    var selectedTrayTabID: String? {
-        get { storedSelectedTrayTabID }
-        set {
-            guard newValue != storedSelectedTrayTabID else { return }
-            objectWillChange.send()
-            storedSelectedTrayTabID = newValue
-            defaults.set(newValue, forKey: Self.trayTabKey)
-        }
-    }
-
     /// Whether the update check is actually running in the background.
     ///
     /// This reads and writes the *achieved* state, not the requested one. A user can refuse the
@@ -143,14 +128,12 @@ final class AppState: ObservableObject {
     private var storedAutomaticUpdateChecks: Bool
     private var storedWantsAutomaticUpdateChecks: Bool
     private var storedPendingSidebarSelection: String?
-    private var storedSelectedTrayTabID: String?
     private var storedShowMenuBarIcon: Bool
     private var storedLaunchAtLogin: Bool
     private var storedHasCompletedOnboarding: Bool
 
     private static let menuBarIconKey = "showMenuBarIcon"
     private static let onboardingKey = "hasCompletedOnboarding"
-    private static let trayTabKey = "selectedTrayTab"
     private static let updateChecksDisabledKey = "updates.automaticChecksDisabled"
     private let defaults: UserDefaults
     private var cancellables: Set<AnyCancellable> = []
@@ -169,7 +152,6 @@ final class AppState: ObservableObject {
         self.defaults = defaults
         self.storedShowMenuBarIcon = defaults.object(forKey: Self.menuBarIconKey) as? Bool ?? true
         self.storedHasCompletedOnboarding = defaults.bool(forKey: Self.onboardingKey)
-        self.storedSelectedTrayTabID = defaults.string(forKey: Self.trayTabKey)
         self.storedPendingSidebarSelection = nil
         // Registering the background item is deliberately NOT done here. Tests construct
         // AppState directly, and nothing in a test run should be planting login items on the
@@ -219,21 +201,17 @@ final class AppState: ObservableObject {
     /// The panels the switched-on features contribute to the menu bar, merged and in registry
     /// order.
     ///
-    /// The two panels the app always shows — Features and General — are *not* here: they have no
-    /// feature behind them and their content belongs to the view that draws them.
-    /// `TrayPanel.strip(contributed:features:general:)` puts the three together, and is where the
-    /// "General is always last" rule lives.
-    ///
     /// Blocked features are excluded as well as disabled ones. A feature whose permission was
     /// revoked is not running, so its panel would show a frozen last reading with nothing to say
-    /// why — the Features tab is where it explains itself, with the rest of the blocked list.
+    /// why — the Features page is where it explains itself, with the rest of the blocked list.
     @MainActor
     var contributedTrayPanels: [TrayPanel] {
-        features
-            .filter { feature in
-                guard !blockedFeatureIDs.contains(feature.id) else { return false }
-                return store.isEnabled(feature.id) || feature.panelIsItsOwnSwitch
-            }
+        let showing = features.filter { feature in
+            guard !blockedFeatureIDs.contains(feature.id) else { return false }
+            return store.isEnabled(feature.id) || feature.panelIsItsOwnSwitch
+        }
+        // The ones people open the menu to use come before the ones that are only to be read.
+        return (showing.filter(\.panelIsItsOwnSwitch) + showing.filter { !$0.panelIsItsOwnSwitch })
             .flatMap { $0.trayPanels() }
     }
 

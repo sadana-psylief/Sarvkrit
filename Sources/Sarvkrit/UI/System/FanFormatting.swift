@@ -15,10 +15,13 @@ enum FanFormatting {
     /// Where the fan sits in its own range, which is the number that is comparable between two
     /// fans with different ranges — and between two different Macs.
     static func percentOfRange(_ reading: FanReading) -> String {
-        guard let rpm = reading.rpm, let minimum = reading.minimum, let maximum = reading.maximum,
-              let percent = FanSpeedMath.percent(rpm: rpm, minimum: minimum, maximum: maximum)
-        else { return MetricFormatting.placeholder }
-        return MetricFormatting.percent(percent)
+        MetricFormatting.percent(fractionOfRange(reading).map { $0 * 100 })
+    }
+
+    static func fractionOfRange(_ reading: FanReading) -> Double? {
+        guard let rpm = reading.rpm, let minimum = reading.minimum, let maximum = reading.maximum
+        else { return nil }
+        return FanSpeedMath.percent(rpm: rpm, minimum: minimum, maximum: maximum).map { Double($0) / 100 }
     }
 
     /// "2317 – 6800 rpm", or a dash when the SMC would not say what the range is.

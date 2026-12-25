@@ -59,7 +59,7 @@ struct MetricSparkline: View {
                 y: .value("Value", point.value),
                 series: .value("Run", point.run)
             )
-            .foregroundStyle(tint.opacity(0.22))
+            .foregroundStyle(tint.opacity(0.12))
 
             LineMark(
                 x: .value("Sample", point.id),

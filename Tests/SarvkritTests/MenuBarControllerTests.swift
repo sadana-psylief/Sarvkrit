@@ -68,7 +68,7 @@ final class MenuBarControllerTests: XCTestCase {
                        store: FeatureStore(defaults: UserDefaults(suiteName: "menubar.\(UUID())")!),
                        defaults: UserDefaults(suiteName: "menubar.\(UUID())")!)
         controller = MenuBarController()
-        controller.start(app: app) { [height] in AnyView(Probe(height: height)) }
+        controller.start(app: app) { [height] _ in AnyView(Probe(height: height)) }
         settle()
     }
 
@@ -143,5 +143,72 @@ final class MenuBarControllerTests: XCTestCase {
         try XCTUnwrap(controller.item).isVisible = false
         settle()
         XCTAssertFalse(app.showMenuBarIcon)
+    }
+}
+
+final class MenuHeadlineTests: XCTestCase {
+    private func make(_ icon: MenuBarIconState = .idle, recording: Bool = false, awake: Bool = false,
+                      sleepDisabled: Bool = false, remaining: TimeInterval? = nil) -> MenuHeadline {
+        .make(icon: icon, isRecording: recording, isKeptAwake: awake, sleepDisabled: sleepDisabled,
+              remaining: remaining)
+    }
+
+    func testAQuietMac() {
+        XCTAssertEqual(make(), .init(title: "All quiet", detail: "Your Mac sleeps as usual"))
+    }
+
+    func testARecordingComesBeforeEverything() {
+        XCTAssertEqual(make(.cameraOn, recording: true).title, "Recording")
+        XCTAssertEqual(make(.cameraOn).title, "The camera is on")
+        XCTAssertEqual(make(.microphoneMuted).title, "Microphone muted")
+    }
+
+    func testItAlwaysSaysWhetherTheMacWillSleep() {
+        XCTAssertEqual(make(.microphoneMuted, awake: true, remaining: 4_320).detail, "Awake for another 1 h 12 min")
+        XCTAssertEqual(make(.awake, awake: true).detail, "Awake until you turn it off")
+        XCTAssertEqual(make(.systemSleepDisabled, awake: true, sleepDisabled: true).detail,
+                       "Won't sleep, even with the lid closed")
+        // Left behind by a restart: Keep Awake is off and the Mac still can't sleep.
+        XCTAssertEqual(make(.systemSleepDisabled, sleepDisabled: true).detail,
+                       "Won't sleep, even with the lid closed")
+        XCTAssertEqual(make(remaining: 600).detail, "Your Mac sleeps as usual", "a leftover countdown")
+    }
+
+    func testDurations() {
+        XCTAssertEqual(MenuHeadline.duration(30), "minute")
+        XCTAssertEqual(MenuHeadline.duration(28 * 60), "28 min")
+        XCTAssertEqual(MenuHeadline.duration(7_200), "2 h")
+    }
+}
+
+final class PaletteTests: XCTestCase {
+    private typealias Palette = Theme.Palette
+
+    private func luminance(_ hex: UInt32) -> Double {
+        let linear = [hex >> 16 & 0xFF, hex >> 8 & 0xFF, hex & 0xFF].map { byte -> Double in
+            let value = Double(byte) / 255
+            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    }
+
+    private func contrastOnPaper(_ tone: Theme.Tone, _ appearance: NSAppearance.Name) -> Double {
+        let values = [luminance(tone.hex(in: appearance)), luminance(Palette.paperTone.hex(in: appearance))].sorted()
+        return (values[1] + 0.05) / (values[0] + 0.05)
+    }
+
+    func testTextCanBeReadOnPaper() {
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            XCTAssertGreaterThan(contrastOnPaper(Palette.inkTone, appearance), 7)
+            XCTAssertGreaterThan(contrastOnPaper(Palette.inkQuietTone, appearance), 4.5)
+        }
+    }
+
+    /// By name, since macOS only makes these two appearances while the setting is on.
+    func testIncreaseContrastMakesTheFaintThingsPlain() {
+        for appearance in [NSAppearance.Name.accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua] {
+            XCTAssertGreaterThan(contrastOnPaper(Palette.inkQuietTone, appearance), 7)
+            XCTAssertGreaterThan(contrastOnPaper(Palette.hairlineTone, appearance), 3)
+        }
     }
 }

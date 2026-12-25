@@ -27,31 +27,24 @@ final class MenuBarController: NSObject, NSWindowDelegate {
     var isOpen: Bool { panel?.isVisible == true }
 
     /// - Parameter content: Built afresh each time the panel opens.
-    func start(app: AppState, content: @escaping () -> AnyView) {
+    func start(app: AppState, content: @escaping (MenuBarSources) -> AnyView) {
         self.app = app
-        self.content = content
-        let features = app.features
-        guard let keepAwake = features.compactMap({ $0 as? KeepAwakeFeature }).first,
-              let micMute = features.compactMap({ $0 as? MuteMicrophoneFeature }).first,
-              let privacy = features.compactMap({ $0 as? PrivacyGuardFeature }).first,
-              let monitor = features.compactMap({ $0 as? SystemMonitorFeature }).first,
-              let water = features.compactMap({ $0 as? WaterReminderFeature }).first else { return }
+        guard let sources = MenuBarSources(app.features) else { return }
+        let keepAwake = sources.keepAwake, monitor = sources.monitor
 
         icon = {
-            (MenuBarIconState.current(
-                keepAwakeRunning: keepAwake.isRunning, systemSleepDisabled: keepAwake.systemSleepDisabled,
-                microphoneMuted: micMute.isMuted || privacy.isMicrophoneMuted,
-                cameraOn: privacy.isCameraOn, thirst: water.thirst),
-             MenuBarIconState.trailingText(
+            (sources.iconState, MenuBarIconState.trailingText(
                 countdown: MenuBarIconState.countdownText(remaining: keepAwake.remainingTime),
                 liveData: monitor.menuBarLine))
         }
+        self.content = { content(sources) }
         // Twice a minute is enough for a countdown in minutes. Anything else publishes when it changes.
         let countdown = Timer.publish(every: 30, tolerance: 5, on: .main, in: .common).autoconnect()
             .filter { _ in keepAwake.remainingTime != nil }.map { _ in () }
         // Each announces a change before making it, so the values are read on the next turn.
-        Publishers.MergeMany([keepAwake.objectWillChange, micMute.objectWillChange, privacy.objectWillChange,
-                              monitor.objectWillChange, water.objectWillChange])
+        Publishers.MergeMany([keepAwake.objectWillChange, sources.micMute.objectWillChange,
+                              sources.privacy.objectWillChange, monitor.objectWillChange,
+                              sources.water.objectWillChange])
             .merge(with: countdown).receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.updateIcon() }.store(in: &subscriptions)
 

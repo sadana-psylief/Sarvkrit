@@ -39,8 +39,8 @@ final class NotchController {
     private let systemKeys = SystemKeyHandler()
 
     /// Set by the app: which of the actions would do something now, and how to do them.
-    var availableActions: () -> [NotchAction] = { [] }
-    var perform: (NotchAction) -> Void = { _ in }
+    var availableActions: () -> [QuickAction] = { [] }
+    var perform: (QuickAction) -> Void = { _ in }
     /// Puts what was dropped on the shelf.
     var park: (NSPasteboard) -> Bool = { _ in false }
 
@@ -161,7 +161,7 @@ final class NotchController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: end)
     }
 
-    func choose(_ action: NotchAction) {
+    func choose(_ action: QuickAction) {
         // Closed first, so it isn't still sliding away over the thing it opened.
         endHover()
         refresh()

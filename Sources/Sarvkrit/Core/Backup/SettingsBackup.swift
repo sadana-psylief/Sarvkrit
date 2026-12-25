@@ -189,6 +189,7 @@ struct SettingsBackup {
 
     /// Stored in the same place, but facts about this Mac or this moment rather than choices.
     static let keysThatStay: Set<String> = [
+        // Nothing writes the second any more, but Macs that ran an older version still hold it.
         "hasCompletedOnboarding", "selectedTrayTab", "updates.skippedVersion",
         // Both ask for an administrator password, so they are switched on by hand. Fan mode is
         // already never acted on at launch, for the same reason.

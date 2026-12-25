@@ -1,45 +1,42 @@
 import SwiftUI
 
-/// Every feature in the app as a switch, grouped by category.
+/// Every feature as a switch, by category, and Launch at Login at the end.
 ///
-/// This is what the whole menu bar panel used to be: one tab per category, each holding that
-/// category's switches. Making the panel a dashboard moved the live things to panels of their own
-/// and left the switches without a home, and they need one — several features have nothing to show
-/// and exist only as a switch, and turning something on is otherwise a trip to the main window.
-///
-/// So the switchboard survives as a single panel rather than as the shape of the whole thing. It is
-/// also the one place a *blocked* feature can explain itself: a feature whose permission was
-/// revoked contributes no panel, so this is where it says what it is missing.
+/// The one place in the panel a blocked feature can say what it is missing: it has no page of its own
+/// while it can't run.
 struct FeaturesPanelView: View {
     @EnvironmentObject private var app: AppState
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.md) {
-                ForEach(app.populatedCategories) { category in
-                    VStack(alignment: .leading, spacing: Theme.Space.sm) {
-                        SectionHeader(category.title)
-                        SettingsModule {
-                            let features = app.features(in: category)
-                            ForEach(Array(features.enumerated()), id: \.element.id) { index, feature in
-                                if index > 0 { ModuleSeparator() }
-                                FeatureRow(
-                                    feature: feature,
-                                    isOn: app.binding(for: feature),
-                                    isBlocked: app.isBlocked(feature),
-                                    blockedReason: app.blockingRequirement(for: feature)
-                                        .map { "Needs \($0.title)" }
-                                )
-                            }
-                        }
+        VStack(alignment: .leading, spacing: Theme.Space.lg) {
+            ForEach(app.populatedCategories) { category in
+                group(category.title) {
+                    ForEach(app.features(in: category), id: \.id) { feature in
+                        FeatureRow(
+                            feature: feature,
+                            isOn: app.binding(for: feature),
+                            isBlocked: app.isBlocked(feature),
+                            blockedReason: app.blockingRequirement(for: feature).map { "Needs \($0.title)" })
                     }
                 }
             }
-            // Room for the scroller so it never sits on top of a switch.
-            .padding(.trailing, Theme.Space.xs)
+            // Hiding the menu bar icon is not offered here: it would take away the panel it is in.
+            group("Sarvkrit") {
+                SettingsRow(symbolName: "power", title: "Launch at Login",
+                            caption: "Start Sarvkrit when you log in", isHighlighted: app.launchAtLogin) {
+                    Toggle("Launch at Login", isOn: $app.launchAtLogin)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                }
+            }
         }
-        // `fixedSize` on the vertical axis would defeat the cap; this asks for the natural height
-        // and stops at the ceiling, so short lists don't get a scroller they didn't need.
-        .frame(maxHeight: Theme.Size.panelMaxContentHeight)
+    }
+
+    private func group(_ title: String, @ViewBuilder rows: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            SectionHeader(title).padding(.horizontal, Theme.Metrics.rowInset)
+            SettingsModule(content: rows)
+        }
     }
 }

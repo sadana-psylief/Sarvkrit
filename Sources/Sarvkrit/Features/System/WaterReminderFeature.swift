@@ -378,7 +378,9 @@ final class WaterReminderFeature: Feature, ObservableObject {
 
     @MainActor
     func trayPanels() -> [TrayPanel] {
-        [TrayPanel(id: "water", title: "Water", symbolName: "drop") {
+        [TrayPanel(id: "water", title: "Water", symbolName: "drop", accessory: LiveValue(source: self) {
+            "\($0.unit.format($0.consumedToday)) of \($0.unit.format($0.goalMilliliters))"
+        }) {
             WaterTrayView(feature: self)
         }]
     }

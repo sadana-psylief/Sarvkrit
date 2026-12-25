@@ -26,7 +26,7 @@ final class NotchFeature: Feature, ObservableObject {
 
     @Published private(set) var isActive = false
 
-    /// Whether pointing at a notch with nothing running offers `NotchAction`. The controls of something
+    /// Whether pointing at a notch with nothing running offers `QuickAction`. The controls of something
     /// that *is* running open either way, or there would be no way to reach them.
     @Published var opensOnHover: Bool {
         didSet { defaults.set(opensOnHover, forKey: Self.hoverKey) }

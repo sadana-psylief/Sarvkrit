@@ -233,10 +233,10 @@ struct NotchLedge: View {
         case .keepAwake(let countdown, let actions):
             VStack(spacing: 0) {
                 keepAwake(countdown).frame(height: Self.rowHeight)
-                if !actions.isEmpty { NotchActionsRow(actions: actions).frame(height: Self.actionsHeight) }
+                if !actions.isEmpty { QuickActionsRow(actions: actions).frame(height: Self.actionsHeight) }
             }
         case .actions(let actions):
-            NotchActionsRow(actions: actions)
+            QuickActionsRow(actions: actions)
         case .drop:
             HStack(spacing: Theme.Space.sm) {
                 symbol("tray.and.arrow.down.fill", Theme.Palette.live)
@@ -286,13 +286,13 @@ struct NotchLedge: View {
 }
 
 /// Named, not just drawn. Four bare icons would have to be learned.
-private struct NotchActionsRow: View {
-    let actions: [NotchAction]
+private struct QuickActionsRow: View {
+    let actions: [QuickAction]
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(actions) { action in
-                NotchActionButton(action: action)
+                QuickActionButton(action: action)
                 if action != actions.last { Spacer(minLength: 0) }
             }
         }
@@ -302,8 +302,8 @@ private struct NotchActionsRow: View {
     }
 }
 
-private struct NotchActionButton: View {
-    let action: NotchAction
+private struct QuickActionButton: View {
+    let action: QuickAction
     @State private var isHovered = false
 
     var body: some View {

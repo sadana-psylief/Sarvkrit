@@ -361,7 +361,10 @@ final class FanControlFeature: Feature, ObservableObject {
     @MainActor
     func trayPanels() -> [TrayPanel] {
         [
-            TrayPanel(id: "fans", title: "Fans", symbolName: "fan") {
+            TrayPanel(id: "fans", title: "Fans", symbolName: "fan", accessory: LiveValue(source: self) {
+                guard case let .fans(fans) = $0.hardware else { return nil }
+                return FanFormatting.rpm(fans.compactMap(\.rpm).max())
+            }) {
                 FanPanelView(feature: self)
             }
         ]

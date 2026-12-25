@@ -13,7 +13,7 @@ enum NotchPriority {
         /// Something is being dragged that the shelf could hold.
         var drag: Drag?
         /// What pointing at it offers when nothing is running.
-        var actions: [NotchAction] = []
+        var actions: [QuickAction] = []
         /// The pointer has rested on it long enough to mean it.
         var isHovered = false
     }
@@ -104,8 +104,8 @@ enum NotchPriority {
     enum Ledge: Equatable {
         case recording
         /// With the actions below it, or a Mac kept awake all day would have no way to reach them.
-        case keepAwake(Countdown?, [NotchAction])
-        case actions([NotchAction])
+        case keepAwake(Countdown?, [QuickAction])
+        case actions([QuickAction])
         case drop
         case message(Message)
         case level(Level)

@@ -9,8 +9,8 @@ import SwiftUI
 struct DisksPanelView: View {
     @ObservedObject var feature: SystemMonitorFeature
 
-    /// Which volume failed to eject and why. The panel cannot show a dialog — a `MenuBarExtra`
-    /// panel dismisses as focus moves — so the reason has to live on the card that offered the
+    /// Which volume failed to eject and why. The panel cannot show a dialog — the
+    /// menu panel closes as focus moves — so the reason has to live on the card that offered the
     /// button. Keyed by volume, so ejecting a second disk doesn't inherit the first one's error.
     @State private var ejectFailures: [String: String] = [:]
 
@@ -18,12 +18,11 @@ struct DisksPanelView: View {
         VStack(spacing: Theme.Space.md) {
             if !isWatched {
                 SettingsModule {
-                    FootnoteRow(text: "Disk is switched off in Features",
-                                symbolName: "internaldrive")
+                    FootnoteRow(text: "Disk is switched off in Features")
                 }
             } else if volumes.isEmpty {
                 SettingsModule {
-                    FootnoteRow(text: "No volumes to show", symbolName: "internaldrive")
+                    FootnoteRow(text: "No volumes to show")
                 }
             } else {
                 ForEach(volumes) { volume in
@@ -49,12 +48,10 @@ struct DisksPanelView: View {
             if volume.isInternal {
                 ModuleSeparator()
                 SplitStat(
-                    leading: .init(symbolName: "arrow.down", tint: .blue,
-                                   value: MetricFormatting.bytesPerSecond(
+                    leading: .init(symbolName: "arrow.down", value: MetricFormatting.bytesPerSecond(
                                     snapshot.disk?.readPerSecond),
                                    caption: "Read"),
-                    trailing: .init(symbolName: "arrow.up", tint: .green,
-                                    value: MetricFormatting.bytesPerSecond(
+                    trailing: .init(symbolName: "arrow.up", value: MetricFormatting.bytesPerSecond(
                                         snapshot.disk?.writePerSecond),
                                     caption: "Write"))
             }
@@ -68,15 +65,14 @@ struct DisksPanelView: View {
 
     private func header(for volume: MountedVolume) -> some View {
         HStack(spacing: Theme.Space.md) {
-            FeatureIconTile(
-                symbolName: volume.isEjectable ? "externaldrive" : "internaldrive", isOn: false)
+            RowIcon(symbolName: volume.isEjectable ? "externaldrive" : "internaldrive")
             VStack(alignment: .leading, spacing: 0) {
                 Text(volume.name)
                     .font(.system(size: Theme.Typography.title, weight: .medium))
                     .lineLimit(1)
                 Text(subtitle(for: volume))
                     .font(.system(size: Theme.Typography.caption))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.Palette.inkQuiet)
             }
             Spacer(minLength: Theme.Space.sm)
             smartPill(for: volume)
@@ -98,8 +94,11 @@ struct DisksPanelView: View {
     private func smartPill(for volume: MountedVolume) -> some View {
         if volume.isInternal, let smart = snapshot.disk?.smart {
             switch smart.status {
-            case .ok: StatusPill(text: "SMART", tint: .green)
-            case .failing: StatusPill(text: "SMART failing", tint: .red)
+            case .ok: Text("Healthy").font(.system(size: Theme.Typography.body)).foregroundStyle(Theme.Palette.inkQuiet)
+            case .failing:
+                Label("Failing", systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: Theme.Typography.body, weight: .medium))
+                    .foregroundStyle(Theme.Palette.alert)
             case .unavailable: EmptyView()
             }
         }
@@ -107,11 +106,11 @@ struct DisksPanelView: View {
 
     private func storage(for volume: MountedVolume) -> some View {
         VStack(spacing: Theme.Space.xs) {
-            MeterBar(value: volume.usagePercent, tint: tint(for: volume))
+            MeterBar(value: volume.usagePercent, color: color(for: volume))
             HStack {
                 Text("Storage")
                     .font(.system(size: Theme.Typography.caption))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.Palette.inkQuiet)
                 Spacer()
                 Text("\(MetricFormatting.bytes(volume.used)) / \(MetricFormatting.bytes(volume.total))")
                     .font(.system(size: Theme.Typography.body, weight: .medium))
@@ -123,10 +122,10 @@ struct DisksPanelView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Turns orange past 90% full. Not a warning anyone configured — it is the point at which macOS
+    /// Turns red past 90% full. Not a warning anyone configured — it is the point at which macOS
     /// itself starts struggling to find room, and the bar alone doesn't say so at a glance.
-    private func tint(for volume: MountedVolume) -> Color {
-        (volume.usagePercent ?? 0) >= 90 ? .orange : .accentColor
+    private func color(for volume: MountedVolume) -> Color {
+        (volume.usagePercent ?? 0) >= 90 ? Theme.Palette.alert : Theme.Palette.live
     }
 
     private func footer(for volume: MountedVolume) -> some View {
@@ -134,12 +133,12 @@ struct DisksPanelView: View {
             if let failure = ejectFailures[volume.id] {
                 Label(failure, systemImage: "exclamationmark.triangle.fill")
                     .font(.system(size: Theme.Typography.caption))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Palette.alert)
                     .lineLimit(2)
             } else if let used = wearNote(for: volume) {
                 Text(used)
                     .font(.system(size: Theme.Typography.caption))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.Palette.inkQuiet)
             }
             Spacer(minLength: Theme.Space.sm)
             if volume.isEjectable {

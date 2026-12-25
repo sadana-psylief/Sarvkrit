@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Fans tab in the menu bar panel.
+/// The Fans page in the menu panel.
 struct FanPanelView: View {
     @ObservedObject var feature: FanControlFeature
 
@@ -9,46 +9,41 @@ struct FanPanelView: View {
             switch feature.hardware {
             case .fanless:
                 SettingsModule {
-                    FootnoteRow(text: "This Mac has no fans.", symbolName: "wind")
+                    FootnoteRow(text: "This Mac has no fans.")
                 }
             case .unreadable:
                 SettingsModule {
-                    FootnoteRow(text: "No fan readings from this Mac.", symbolName: "fan")
+                    FootnoteRow(text: "No fan readings from this Mac.")
                 }
             case let .fans(fans):
                 if feature.controlWasLost {
                     SettingsModule {
-                        FootnoteRow(
-                            text: "Fan control stopped. The fans are back on macOS.",
-                            symbolName: "exclamationmark.triangle")
+                        FootnoteRow(text: "Fan control stopped. The fans are back on macOS.")
                     }
                 }
-                tiles(fans)
+                gauges(fans)
                 SettingsModule {
                     ForEach(Array(fans.enumerated()), id: \.element.id) { position, fan in
                         if position > 0 { ModuleSeparator() }
                         StatRow(
                             title: FanFormatting.name(of: fan.index, outOf: fans.count),
-                            value: FanFormatting.rpm(fan.rpm),
-                            symbolName: "fan",
-                            meter: fan.rpm,
-                            ceiling: fan.maximum ?? 1)
+                            value: FanFormatting.rpm(fan.rpm))
                     }
                     ModuleSeparator()
-                    FootnoteRow(text: footnote(fans), symbolName: "gauge.with.dots.needle.67percent")
+                    FootnoteRow(text: footnote(fans))
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func tiles(_ fans: [FanReading]) -> some View {
+    private func gauges(_ fans: [FanReading]) -> some View {
         HStack(spacing: Theme.Space.sm) {
             ForEach(fans) { fan in
-                StatTile(
-                    label: FanFormatting.name(of: fan.index, outOf: fans.count),
+                RimGauge(
+                    fraction: FanFormatting.fractionOfRange(fan),
                     value: FanFormatting.percentOfRange(fan),
-                    symbolName: "fan")
+                    label: FanFormatting.name(of: fan.index, outOf: fans.count))
             }
         }
     }
