@@ -6,6 +6,13 @@ enum MenuPanelPlacement {
     /// Between the menu bar and the panel, and between the panel and the edge of the screen.
     static let gap: CGFloat = 6
 
+    /// Where to hang the panel from: the icon, or the top right corner when the icon is nowhere near a
+    /// menu bar. macOS can report one it hasn't placed yet at the bottom of the screen, and a panel hung
+    /// from there has no height at all.
+    static func anchor(icon: CGRect, in visible: CGRect) -> CGRect {
+        icon.minY > visible.midY ? icon : CGRect(x: visible.maxX, y: visible.maxY, width: 0, height: 0)
+    }
+
     /// Lined up with the icon's left edge and moved in only as far as the screen needs.
     ///
     /// The top never moves, whatever the height. A panel too tall for the screen runs off the bottom
