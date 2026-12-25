@@ -8,7 +8,6 @@ final class RecordingHUDPlacementTests: XCTestCase {
     private let hud = RecordingHUDController()
 
     override func tearDown() async throws {
-        hud.isShownInNotch = false
         hud.dismiss()
     }
 
@@ -18,6 +17,7 @@ final class RecordingHUDPlacementTests: XCTestCase {
 
     func testThePillKeepsTheWidthItsContentsNeed() throws {
         let others = Set(NSApp.windows.map(ObjectIdentifier.init))
+        hud.notchTakesRecording = { false }
         hud.show(elapsed: { 134 }, dropped: { 0 })
         let pill = try XCTUnwrap(pill(besides: others))
         let measured = pill.frame.width
@@ -28,12 +28,14 @@ final class RecordingHUDPlacementTests: XCTestCase {
 
     func testMovingToTheNotchAndBackNeverLosesTheControls() {
         let others = Set(NSApp.windows.map(ObjectIdentifier.init))
-        hud.isShownInNotch = true
+        hud.notchTakesRecording = { true }
         hud.show(elapsed: { 1 }, dropped: { 0 })
         XCTAssertNil(pill(besides: others))
         XCTAssertTrue(hud.isShowing, "⌃⇧⎋ relies on this to stop the recording")
 
-        hud.isShownInNotch = false
+        // Switched off, or the lid closed on the display that had it.
+        hud.notchTakesRecording = { false }
+        hud.placeControls()
         XCTAssertNotNil(pill(besides: others), "a recording with no way to stop it")
 
         hud.dismiss()

@@ -17,7 +17,8 @@ final class NotchFeature: Feature, ObservableObject {
         Short messages appear there too.
 
         When nothing is running, nothing is drawn. It opens downwards, so it never covers your menu \
-        bar icons. On a display without a notch, the line sits just under the menu bar.
+        bar icons. On a display without a notch, the line sits just under the menu bar, \
+        and a recording keeps its floating controls.
         """
     let symbolName = "rectangle.topthird.inset.filled"
     let requirements: Set<Requirement> = []

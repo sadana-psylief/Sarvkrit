@@ -46,7 +46,8 @@ final class NotchPanel: NSPanel {
         if collectionBehavior != behaviour { collectionBehavior = behaviour }
         ignoresMouseEvents = !(presentation.ledge?.takesClicks ?? respondsToHover)
 
-        let ledgeHeight = presentation.ledge.map { NotchLedge.height(of: $0, width: geometry.cutout.width) } ?? 0
+        let width = geometry.cutout.width
+        let ledgeHeight = presentation.ledge.map { NotchLedge.height(of: $0, width: width) } ?? 0
         resize(toFit: ledgeHeight)
         if !isVisible { orderFrontRegardless() }
         guard model.presentation != presentation else { return }
@@ -85,8 +86,8 @@ private final class HoverView: NSView {
     init(onHover: @escaping (Bool) -> Void) {
         self.onHover = onHover
         super.init(frame: .zero)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-                                       owner: self))
+        addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     }
 
     @available(*, unavailable)

@@ -42,6 +42,14 @@ final class NotchPriorityTests: XCTestCase {
         XCTAssertEqual(show(Situation(recording: .init(), isHovered: true)).ledge, .recording)
     }
 
+    func testWithThePillShowingTheNotchIsOnlyALine() {
+        let elsewhere = Situation(recording: .init(isPaused: true, isFresh: true, hasControls: false),
+                                  keepAwake: .init(countdown: hour), isHovered: true)
+        XCTAssertEqual(show(elsewhere).line, .recording(isPaused: true))
+        XCTAssertNil(show(elsewhere).ledge)
+        XCTAssertFalse(NotchPriority.respondsToHover(elsewhere), "it would only swallow clicks")
+    }
+
     func testAMessageShowsOverARecordingButNeverUnderThePointer() {
         let recording = Situation(recording: .init(), message: message)
         XCTAssertEqual(show(recording).ledge, .message(message))
@@ -50,6 +58,13 @@ final class NotchPriorityTests: XCTestCase {
         var hovered = recording
         hovered.isHovered = true
         XCTAssertEqual(show(hovered).ledge, .recording, "it would slide in front of Stop")
+    }
+
+    func testLongerMessagesStayLonger() {
+        XCTAssertEqual(message.duration, 1.8)
+        let long = NotchPriority.Message(text: String(repeating: "word ", count: 16), symbolName: "doc")
+        XCTAssertGreaterThan(long.duration, 4)
+        XCTAssertLessThanOrEqual(NotchPriority.Message(text: String(repeating: "x", count: 900), symbolName: "doc").duration, 6)
     }
 
     func testOnlyAMessageLetsClicksThrough() {
@@ -178,7 +193,7 @@ final class NotchRenderTests: XCTestCase {
             ("message", .init(ledge: .message(.init(text: "Parked on the shelf",
                                                     symbolName: "tray.and.arrow.down.fill")))),
             ("message-long", .init(line: .recording(isPaused: false),
-                                   ledge: .message(.init(text: "Couldn't reach the folder. Choose it again in Settings",
+                                   ledge: .message(.init(text: "Quit and reopen Sarvkrit to finish enabling screenshots",
                                                          symbolName: "exclamationmark.triangle")))),
         ]
         for (place, geometry) in [("notch", notched), ("plain", plain)] {

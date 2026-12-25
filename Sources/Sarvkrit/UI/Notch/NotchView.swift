@@ -49,8 +49,9 @@ struct NotchView: View {
                 .frame(width: cutout.width, height: model.ledgeHeight)
                 .padding(.top, cutout.height)
                 // Arrives after the shape has made room, leaves before it closes.
-                .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.12)),
-                                        removal: .opacity.animation(.easeOut(duration: 0.08))))
+                .transition(.asymmetric(
+                    insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.12)),
+                    removal: .opacity.animation(.easeOut(duration: 0.08))))
         }
     }
 
@@ -179,7 +180,7 @@ private extension RimShape {
     static let line = RimShape(radius: Theme.Radius.rim + NotchGeometry.lineWidth / 2)
 }
 
-/// What the opened notch says. One row, or a message of up to three lines.
+/// What the opened notch says. One row, or a message of up to six lines.
 struct NotchLedge: View {
     let ledge: NotchPriority.Ledge
 
@@ -224,7 +225,7 @@ struct NotchLedge: View {
             HStack(spacing: Theme.Space.sm) {
                 symbol(message.symbolName, Theme.Palette.live)
                 Text(message.text)
-                    .lineLimit(3)
+                    .lineLimit(6)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.vertical, Theme.Space.sm)

@@ -17,6 +17,9 @@ enum NotchPriority {
         var hasDroppedFrames = false
         /// Just started. The controls show themselves once, so it is clear where they went.
         var isFresh = false
+        /// False when the recording pill has the buttons instead. Then this is only a line, and does
+        /// not open: two sets of the same buttons would raise the question of which one is real.
+        var hasControls = true
     }
 
     struct KeepAwake: Equatable {
@@ -44,6 +47,11 @@ enum NotchPriority {
     struct Message: Equatable {
         var text: String
         var symbolName: String
+
+        /// Long enough to read. Most are three words, but an error can be two sentences.
+        var duration: TimeInterval {
+            min(6, 1.8 + 0.05 * Double(max(0, text.count - 24)))
+        }
     }
 
     /// The line around the notch.
@@ -86,13 +94,13 @@ enum NotchPriority {
         // sliding in front of it would take the click.
         if situation.isHovered, let live = live(in: situation) { return live }
         if let message = situation.message { return .message(message) }
-        guard let recording = situation.recording else { return nil }
+        guard let recording = situation.recording, recording.hasControls else { return nil }
         // The same three reasons the recording pill comes back to full strength in `HUDDimming`.
         return recording.isFresh || recording.isPaused || recording.hasDroppedFrames ? .recording : nil
     }
 
     private static func live(in situation: Situation) -> Ledge? {
-        if situation.recording != nil { return .recording }
+        if let recording = situation.recording { return recording.hasControls ? .recording : nil }
         return situation.keepAwake.map { .keepAwake($0.countdown) }
     }
 

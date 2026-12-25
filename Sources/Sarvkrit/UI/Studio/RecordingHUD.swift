@@ -43,16 +43,16 @@ final class RecordingHUDController {
         if let timer { RunLoop.main.add(timer, forMode: .common) }
     }
 
-    /// Whether the notch is showing the recording, in which case the pill stays away. Two sets of
-    /// the same buttons would only raise the question of which one is real.
-    var isShownInNotch = false {
-        didSet { if isShownInNotch != oldValue { placeControls() } }
-    }
+    /// Whether the notch has the buttons for this recording, in which case the pill stays away.
+    private(set) var isShownInNotch = false
+    /// Replaced in tests.
+    var notchTakesRecording: () -> Bool = { NotchController.shared.takesRecording }
 
     /// Puts the pill up, or takes it down, to match where the controls belong. Called when that
     /// changes part way through a recording too, so switching the notch off never strands one with
     /// no way to stop it.
-    private func placeControls() {
+    func placeControls() {
+        isShownInNotch = notchTakesRecording()
         panel?.orderOut(nil)
         panel = nil
         guard model.isRecording, !isShownInNotch else { return }

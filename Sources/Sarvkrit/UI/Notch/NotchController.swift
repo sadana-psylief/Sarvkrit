@@ -13,7 +13,6 @@ final class NotchController {
     /// How long the pointer must rest there first. Long enough that reaching for a menu does not set
     /// it off.
     private static let hoverDelay: TimeInterval = 0.25
-    private static let messageDuration: TimeInterval = 1.8
 
     private var notch: NotchFeature?
     private var keepAwake: KeepAwakeFeature?
@@ -22,9 +21,11 @@ final class NotchController {
     private var recording: NotchPriority.Recording?
     private var message: NotchPriority.Message?
     private var messageTimeout: DispatchWorkItem?
-    /// The display a message, or a new recording's controls, open on. Only one, because the same
-    /// words arriving on three screens at once is three interruptions.
-    private var focusedDisplay: CGDirectDisplayID?
+    /// The display a message opens on. Only one, because the same words arriving on three screens at
+    /// once is three interruptions.
+    private var messageDisplay: CGDirectDisplayID?
+    /// The display the recording was started from, where its controls belong.
+    private var recordingDisplay: CGDirectDisplayID?
     private var hoveredDisplay: CGDirectDisplayID?
     private var hoverTimer: DispatchWorkItem?
 
@@ -60,8 +61,9 @@ final class NotchController {
     /// Shows a short message. False when the notch is off, so the caller can show it another way.
     func show(_ text: String, symbolName: String) -> Bool {
         guard notch?.isActive == true, let display = Self.displayUnderPointer() else { return false }
-        message = NotchPriority.Message(text: text, symbolName: symbolName)
-        focusedDisplay = display
+        let new = NotchPriority.Message(text: text, symbolName: symbolName)
+        message = new
+        messageDisplay = display
 
         // Re-arm rather than queue, as the toast does: the newest message is the one that matters.
         messageTimeout?.cancel()
@@ -70,9 +72,19 @@ final class NotchController {
             self?.refresh()
         }
         messageTimeout = timeout
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.messageDuration, execute: timeout)
+        DispatchQueue.main.asyncAfter(deadline: .now() + new.duration, execute: timeout)
         refresh()
         return true
+    }
+
+    /// Whether the recording's buttons belong in the notch rather than in the pill.
+    ///
+    /// Only where there is a real notch. Without one, all that is left at rest is a line a few points
+    /// tall, and stopping a recording must never involve a hunt.
+    var takesRecording: Bool {
+        guard notch?.isActive == true, let display = recordingDisplay ?? Self.displayUnderPointer()
+        else { return false }
+        return NSScreen.screens.contains { $0.notchDisplayID == display && $0.notchGeometry.hasNotch }
     }
 
     func turnOffKeepAwake() {
@@ -89,13 +101,17 @@ final class NotchController {
     }
 
     private func recordingChanged(to new: NotchPriority.Recording?) {
-        if recording == nil, new != nil { focusedDisplay = Self.displayUnderPointer() }
+        if new == nil {
+            recordingDisplay = nil
+        } else if recording == nil {
+            recordingDisplay = Self.displayUnderPointer()
+        }
         recording = new
         refresh()
     }
 
     private func activeChanged() {
-        RecordingHUDController.shared.isShownInNotch = notch?.isActive == true
+        RecordingHUDController.shared.placeControls()
         refresh()
     }
 
@@ -105,6 +121,8 @@ final class NotchController {
         panels.values.forEach { $0.orderOut(nil) }
         panels = [:]
         endHover()
+        // The lid closing on a recording takes its notch away, so the pill has to come back.
+        RecordingHUDController.shared.placeControls()
         refresh()
     }
 
@@ -137,12 +155,12 @@ final class NotchController {
     // MARK: Drawing
 
     private func situation(on display: CGDirectDisplayID) -> NotchPriority.Situation {
-        let isFocused = display == focusedDisplay
         var recording = recording
-        if !isFocused { recording?.isFresh = false }
+        if display != recordingDisplay { recording?.isFresh = false }
+        recording?.hasControls = RecordingHUDController.shared.isShownInNotch
         return NotchPriority.Situation(
             recording: recording, keepAwake: keepAwakeSituation(),
-            message: isFocused ? message : nil, isHovered: display == hoveredDisplay)
+            message: display == messageDisplay ? message : nil, isHovered: display == hoveredDisplay)
     }
 
     private func keepAwakeSituation() -> NotchPriority.KeepAwake? {

@@ -407,7 +407,7 @@ lower on the screen.
 
 When nothing is running, nothing is drawn. It opens downwards and is only ever as wide as the notch,
 so it never covers your menu bar icons. On a display without a notch, the line sits just under the
-menu bar. It never appears in your screenshots or recordings, and Keep Awake's line stays hidden in
+menu bar, and a recording keeps its usual floating controls. It never appears in your screenshots or recordings, and Keep Awake's line stays hidden in
 full screen. Off until you switch it on, and it needs no permissions.
 
 #### Water Reminder
