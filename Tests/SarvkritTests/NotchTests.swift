@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 import SwiftUI
 import XCTest
 @testable import Sarvkrit
@@ -32,7 +33,7 @@ final class NotchPriorityTests: XCTestCase {
 
         var hovered = endless
         hovered.isHovered = true
-        XCTAssertEqual(show(hovered).ledge, .keepAwake(nil))
+        XCTAssertEqual(show(hovered).ledge, .keepAwake(nil, []))
     }
 
     func testRecordingControlsShowThemselvesWhenTheyAreNeeded() {
@@ -67,10 +68,60 @@ final class NotchPriorityTests: XCTestCase {
         XCTAssertLessThanOrEqual(NotchPriority.Message(text: String(repeating: "x", count: 900), symbolName: "doc").duration, 6)
     }
 
+    func testPointingAtAnIdleNotchOffersTheActions() {
+        let idle = Situation(actions: [.capture, .shelf])
+        XCTAssertEqual(show(idle), .nothing, "nothing is drawn until you point")
+        XCTAssertTrue(NotchPriority.respondsToHover(idle))
+        XCTAssertEqual(show(Situation(actions: [.capture, .shelf], isHovered: true)).ledge,
+                       .actions([.capture, .shelf]))
+    }
+
+    func testTheActionsStayReachableWhileKeepingAwakeButNotWhileRecording() {
+        let awake = Situation(keepAwake: .init(countdown: hour), actions: [.shelf], isHovered: true)
+        XCTAssertEqual(show(awake).ledge, .keepAwake(hour, [.shelf]))
+        let recording = Situation(recording: .init(), actions: [.shelf], isHovered: true)
+        XCTAssertEqual(show(recording).ledge, .recording)
+    }
+
+    func testADragOverTheNotchComesBeforeEverything() {
+        let busy = Situation(recording: .init(isPaused: true), keepAwake: .init(countdown: hour),
+                             message: message, drag: .overTheNotch, isHovered: true)
+        XCTAssertEqual(show(busy), .init(line: .drop(isOver: true), ledge: .drop))
+    }
+
+    func testADragElsewhereOnlyHints() {
+        XCTAssertEqual(show(Situation(drag: .elsewhere)), .init(line: .drop(isOver: false)))
+        XCTAssertEqual(show(Situation(recording: .init(), drag: .elsewhere)).line, .recording(isPaused: false))
+    }
+
+    func testAWarningTakesTheLineFromKeepAwakeButNotFromARecording() {
+        let hot = NotchPriority.Message(text: "Hot", symbolName: "thermometer.high", isWarning: true)
+        XCTAssertEqual(show(Situation(keepAwake: .init(countdown: hour), message: hot)).line, .warning)
+        XCTAssertEqual(show(Situation(recording: .init(), message: hot)).line, .recording(isPaused: false))
+        XCTAssertGreaterThan(hot.duration, message.duration)
+    }
+
+    func testTheVolumeShowsOverKeepAwakeButNeverOverStop() {
+        let loud = NotchPriority.Level(kind: .volume, value: 0.5)
+        let awake = Situation(keepAwake: .init(countdown: hour), level: loud, isHovered: true)
+        XCTAssertEqual(show(awake), .init(line: .level(loud), ledge: .level(loud)))
+        XCTAssertEqual(show(Situation(recording: .init(), level: loud, isHovered: true)).ledge, .recording)
+        XCTAssertEqual(show(Situation(recording: .init(), level: loud)).line, .recording(isPaused: false))
+        XCTAssertFalse(NotchPriority.Ledge.level(loud).takesClicks)
+        XCTAssertEqual(loud.text, "50%")
+    }
+
+    func testEachActionBelongsToARealFeature() {
+        let ids = Set(FeatureRegistry.makeAll().map(\.id))
+        for action in NotchAction.allCases {
+            XCTAssertTrue(ids.contains(action.featureID), "\(action) would never appear")
+        }
+    }
+
     func testOnlyAMessageLetsClicksThrough() {
         XCTAssertFalse(NotchPriority.Ledge.message(message).takesClicks)
         XCTAssertTrue(NotchPriority.Ledge.recording.takesClicks)
-        XCTAssertTrue(NotchPriority.Ledge.keepAwake(nil).takesClicks)
+        XCTAssertTrue(NotchPriority.Ledge.keepAwake(nil, []).takesClicks)
     }
 
     func testKeepAwakeStaysOutOfFullScreen() {
@@ -98,6 +149,113 @@ final class NotchPriorityTests: XCTestCase {
         XCTAssertEqual(NotchPriority.timeLeft(52 * 60), "52 min left")
         XCTAssertEqual(NotchPriority.timeLeft(3_600), "1 h left")
         XCTAssertEqual(NotchPriority.timeLeft(72 * 60), "1 h 12 min left")
+    }
+}
+
+final class SystemKeyTests: XCTestCase {
+    func testReadingAPress() {
+        XCTAssertEqual(SystemKey.press(subtype: 8, data1: 0x0000_0A00), .init(key: .volumeUp, isDown: true))
+        XCTAssertEqual(SystemKey.press(subtype: 8, data1: 0x0007_0B00), .init(key: .mute, isDown: false))
+        XCTAssertEqual(SystemKey.press(subtype: 8, data1: 0x0003_0A01), .init(key: .brightnessDown, isDown: true),
+                       "held down")
+        XCTAssertNil(SystemKey.press(subtype: 8, data1: 0x0010_0A00), "play and pause is not ours")
+        XCTAssertNil(SystemKey.press(subtype: 1, data1: 0x0000_0A00))
+        XCTAssertEqual(SystemKey.key(keyCode: 144), .brightnessUp)
+        XCTAssertNil(SystemKey.key(keyCode: 0), "the letter A")
+    }
+
+    func testStepsLandOnSixteenths() {
+        XCTAssertEqual(SystemKey.step(0.5, up: true, fine: false), 0.5625)
+        XCTAssertEqual(SystemKey.step(0.5, up: false, fine: false), 0.4375)
+        XCTAssertEqual(SystemKey.step(0.5001, up: false, fine: false), 0.4375, "hardware rounds")
+        XCTAssertEqual(SystemKey.step(0.52, up: true, fine: false), 0.5625, "onto the next step, not past it")
+        XCTAssertEqual(SystemKey.step(0.5, up: true, fine: true), 0.515625)
+        XCTAssertEqual(SystemKey.step(1, up: true, fine: false), 1)
+        XCTAssertEqual(SystemKey.step(0.01, up: false, fine: false), 0)
+    }
+
+    func testEveryStepFromSilentToFullIsReached() {
+        var level: Float = 0
+        for _ in 0..<16 { level = SystemKey.step(level, up: true, fine: false) }
+        XCTAssertEqual(level, 1)
+        for _ in 0..<16 { level = SystemKey.step(level, up: false, fine: false) }
+        XCTAssertEqual(level, 0)
+    }
+
+    func testOptionAloneIsLeftToMacOS() {
+        XCTAssertTrue(SystemKey.isShortcutToSettings(.maskAlternate))
+        XCTAssertFalse(SystemKey.isShortcutToSettings([.maskAlternate, .maskShift]))
+        XCTAssertFalse(SystemKey.isShortcutToSettings([]))
+    }
+
+    func testAnOrdinaryKeyPassesUntouched() throws {
+        let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true))
+        guard case .pass = SystemKeyHandler().handle(event: event, type: .keyDown) else {
+            return XCTFail("it swallowed a letter")
+        }
+    }
+
+    /// Only lets go of the key, which changes no level.
+    func testItTakesTheVolumeKeyOnceItHasLookedAtTheOutput() throws {
+        let canSet = AudioSystem.defaultDevice(.output).map {
+            AudioSystem.isSettable($0, kAudioDevicePropertyVolumeScalar, scope: kAudioObjectPropertyScopeOutput)
+        }
+        try XCTSkipUnless(canSet == true, "needs a sound output with a volume")
+        let release = try XCTUnwrap(NSEvent.otherEvent(
+            with: .systemDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, subtype: 8, data1: 0x0000_0B00, data2: -1)?.cgEvent)
+        let type = try XCTUnwrap(CGEventType(rawValue: 14))
+        let handler = SystemKeyHandler()
+        try XCTSkipUnless(handler.start(), "needs Accessibility access")
+        defer { handler.stop() }
+        let deadline = Date().addingTimeInterval(2)
+        while Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            if case .swallow = handler.handle(event: release, type: type) { return }
+        }
+        XCTFail("it never took the key")
+    }
+
+    func testTheLevelShowsOverFullScreen() {
+        XCTAssertTrue(NotchPriority.appearsOverFullScreen(
+            NotchPriority.Situation(level: .init(kind: .volume, value: 0.5))))
+    }
+
+    func testWithNoOutputItCanControlTheKeyGoesToMacOS() throws {
+        let press = try XCTUnwrap(NSEvent.otherEvent(
+            with: .systemDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, subtype: 8, data1: 0x0000_0A00, data2: -1)?.cgEvent)
+        guard case .pass = SystemKeyHandler().handle(event: press, type: try XCTUnwrap(CGEventType(rawValue: 14)))
+        else { return XCTFail("a key nobody acts on") }
+    }
+}
+
+final class NotchWarningTests: XCTestCase {
+    private let start = Date(timeIntervalSince1970: 0)
+
+    func testOnlyRealTroubleWarns() {
+        XCTAssertNil(NotchWarning.heat(.fair))
+        XCTAssertEqual(NotchWarning.heat(.serious), .hot)
+        XCTAssertNil(NotchWarning.memory(.warning), "macOS says this for hours on a Mac that is fine")
+        XCTAssertEqual(NotchWarning.memory(.critical), .memoryFull)
+    }
+
+    func testItIsSaidOnceNotEveryTimeTheLimitIsCrossed() {
+        var gate = NotchWarningGate()
+        XCTAssertTrue(gate.shouldSay(.hot, from: .heat, at: start))
+        XCTAssertFalse(gate.shouldSay(.hot, from: .heat, at: start + 5))
+        XCTAssertFalse(gate.shouldSay(nil, from: .heat, at: start + 10))
+        XCTAssertFalse(gate.shouldSay(.hot, from: .heat, at: start + 20), "hovering at the limit")
+        XCTAssertFalse(gate.shouldSay(nil, from: .heat, at: start + 30))
+        XCTAssertTrue(gate.shouldSay(.hot, from: .heat, at: start + 30 + NotchWarningGate.quietTime))
+    }
+
+    func testGettingWorseIsNewsAndGettingBetterIsNot() {
+        var gate = NotchWarningGate()
+        XCTAssertTrue(gate.shouldSay(.hot, from: .heat, at: start))
+        XCTAssertTrue(gate.shouldSay(.veryHot, from: .heat, at: start + 60))
+        XCTAssertFalse(gate.shouldSay(.hot, from: .heat, at: start + 9_999))
+        XCTAssertTrue(gate.shouldSay(.memoryFull, from: .memory, at: start + 61), "a separate matter")
     }
 }
 
@@ -188,8 +346,22 @@ final class NotchRenderTests: XCTestCase {
             ("recording", .init(line: .recording(isPaused: false))),
             ("recording-open", .init(line: .recording(isPaused: false), ledge: .recording)),
             ("awake", .init(line: .countdown(countdown))),
-            ("awake-open", .init(line: .countdown(countdown), ledge: .keepAwake(countdown))),
-            ("awake-endless", .init(ledge: .keepAwake(nil))),
+            ("awake-open", .init(line: .countdown(countdown), ledge: .keepAwake(countdown, []))),
+            ("awake-actions", .init(line: .countdown(countdown),
+                                    ledge: .keepAwake(countdown, NotchAction.allCases))),
+            ("actions", .init(ledge: .actions(NotchAction.allCases))),
+            ("actions-two", .init(ledge: .actions([.capture, .shelf]))),
+            ("drop-elsewhere", .init(line: .drop(isOver: false))),
+            ("drop-over", .init(line: .drop(isOver: true), ledge: .drop)),
+            ("volume", .init(line: .level(.init(kind: .volume, value: 0.62)),
+                             ledge: .level(.init(kind: .volume, value: 0.62)))),
+            ("muted", .init(line: .level(.init(kind: .volume, value: 0.62, isMuted: true)),
+                            ledge: .level(.init(kind: .volume, value: 0.62, isMuted: true)))),
+            ("brightness", .init(line: .level(.init(kind: .brightness, value: 1)),
+                                 ledge: .level(.init(kind: .brightness, value: 1)))),
+            ("warning", .init(line: .warning, ledge: .message(.init(
+                text: NotchWarning.veryHot.text, symbolName: NotchWarning.veryHot.symbolName, isWarning: true)))),
+            ("awake-endless", .init(ledge: .keepAwake(nil, []))),
             ("message", .init(ledge: .message(.init(text: "Parked on the shelf",
                                                     symbolName: "tray.and.arrow.down.fill")))),
             ("message-long", .init(line: .recording(isPaused: false),
@@ -197,7 +369,8 @@ final class NotchRenderTests: XCTestCase {
                                                          symbolName: "exclamationmark.triangle")))),
         ]
         for (place, geometry) in [("notch", notched), ("plain", plain)] {
-            for (name, presentation) in states {
+            // Only a real notch is offered as a place to drop things.
+            for (name, presentation) in states where geometry.hasNotch || !name.hasPrefix("drop") {
                 let image = try draw(presentation, geometry)
                 XCTAssertTrue(hasInk(image), "\(place)-\(name) drew nothing")
                 if let folder = ProcessInfo.processInfo.environment["SARVKRIT_PREVIEW_DIR"], !folder.isEmpty {

@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import SwiftUI
 
 /// Shows what Sarvkrit is doing on a line around the notch.
 ///
@@ -24,6 +25,35 @@ final class NotchFeature: Feature, ObservableObject {
     let requirements: Set<Requirement> = []
 
     @Published private(set) var isActive = false
+
+    /// Whether pointing at a notch with nothing running offers `NotchAction`. The controls of something
+    /// that *is* running open either way, or there would be no way to reach them.
+    @Published var opensOnHover: Bool {
+        didSet { defaults.set(opensOnHover, forKey: Self.hoverKey) }
+    }
+    @Published var showsWarnings: Bool {
+        didSet { defaults.set(showsWarnings, forKey: Self.warningsKey) }
+    }
+
+    /// Off unless asked for. It takes the keys from macOS, and needs Accessibility access to do it.
+    @Published var showsLevels: Bool {
+        didSet { defaults.set(showsLevels, forKey: Self.levelsKey) }
+    }
+
+    private let defaults: UserDefaults
+    private static let hoverKey = "notch.opensOnHover"
+    private static let warningsKey = "notch.showsWarnings"
+    private static let levelsKey = "notch.showsLevels"
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        opensOnHover = defaults.object(forKey: Self.hoverKey) as? Bool ?? true
+        showsLevels = defaults.bool(forKey: Self.levelsKey)
+        showsWarnings = defaults.object(forKey: Self.warningsKey) as? Bool ?? true
+    }
+
+    @MainActor
+    func makeDetailView() -> AnyView? { AnyView(NotchDetailView(feature: self)) }
 
     func activate() { isActive = true }
     func deactivate() { isActive = false }

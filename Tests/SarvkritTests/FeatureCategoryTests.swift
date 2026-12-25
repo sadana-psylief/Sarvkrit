@@ -131,6 +131,8 @@ final class FeatureCategoryTests: XCTestCase {
                 // the generic pane's fixed prose cannot say.
                 "displays",
                 "system-monitor",
+                // Notch chooses what may open it, and which of the Mac's own troubles it mentions.
+                "notch",
                 "water-reminder",
                 // Fan Control lists each fan with its own speed and range, which the generic
                 // pane's fixed prose cannot say — and on a fanless Mac it has to say so instead.

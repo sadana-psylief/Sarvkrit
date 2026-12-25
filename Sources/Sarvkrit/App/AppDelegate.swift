@@ -321,7 +321,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { ShelfController.shared.removeEdgeStrips() }
         }
         shelf.setEdgeStripsArmed = { armed in
-            MainActor.assumeIsolated { ShelfController.shared.setEdgeStripsArmed(armed) }
+            MainActor.assumeIsolated {
+                ShelfController.shared.setEdgeStripsArmed(armed)
+                if armed { NotchController.shared.dragBegan() } else { NotchController.shared.dragEnded() }
+            }
         }
     }
 
@@ -341,7 +344,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let features = AppState.shared.features
         guard let notch = features.compactMap({ $0 as? NotchFeature }).first,
               let keepAwake = features.compactMap({ $0 as? KeepAwakeFeature }).first else { return }
-        NotchController.shared.start(notch: notch, keepAwake: keepAwake)
+        let controller = NotchController.shared
+        controller.availableActions = {
+            NotchAction.allCases.filter { action in
+                features.contains {
+                    $0.id == action.featureID && AppState.shared.isEnabled($0) && !AppState.shared.isBlocked($0)
+                }
+            }
+        }
+        controller.perform = { action in
+            switch action {
+            case .capture: features.compactMap { $0 as? ScreenshotFeature }.first?.captureArea?()
+            case .record: features.compactMap { $0 as? ScreenRecordingFeature }.first?.startStop?()
+            case .shelf: ShelfController.shared.toggle()
+            case .clipboard: ClipboardPickerController.shared.show()
+            }
+        }
+        controller.park = { ShelfController.shared.park($0) }
+        controller.start(notch: notch, keepAwake: keepAwake)
     }
 
     /// Fullscreen capture, wired the same way — the feature knows nothing about toasts or windows.

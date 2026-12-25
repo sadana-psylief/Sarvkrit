@@ -150,6 +150,8 @@ final class ShelfFeature: Feature, ObservableObject {
         isRunning = false
         hotkey.unregister()
         MainActor.assumeIsolated { dragMonitor.stop() }
+        // Stopping mid-drag means never hearing it end.
+        setEdgeStripsArmed?(false)
         removeEdgeStrips?()
         if let screenObserver {
             NotificationCenter.default.removeObserver(screenObserver)

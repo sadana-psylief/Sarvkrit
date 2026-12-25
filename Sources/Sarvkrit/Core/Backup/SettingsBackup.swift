@@ -125,6 +125,10 @@ struct SettingsBackup {
         "shelf.globalShortcut": .bool,
         "shelf.opensWhenDraggingStarts": .bool,
 
+        "notch.opensOnHover": .bool,
+        "notch.showsWarnings": .bool,
+        "notch.showsLevels": .bool,
+
         "trashCleanup.deleteAfterDays": .number,
         "trashCleanup.sizeCapMB": .number,
 

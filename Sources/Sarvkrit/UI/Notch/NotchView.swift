@@ -38,6 +38,11 @@ struct NotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
+    private func levelColor(_ level: NotchPriority.Level) -> Color {
+        if level.isMuted { return Theme.Palette.inkQuiet }
+        return level.kind == .brightness ? Theme.Palette.daylight : Theme.Palette.live
+    }
+
     private var shapeAnimation: Animation? {
         if reduceMotion { return nil }
         return isOpen ? Theme.Motion.rimOpen : Theme.Motion.rimClose
@@ -70,6 +75,17 @@ struct NotchView: View {
                         showsTrack: true)
             }
             .transition(.opacity)
+        case .drop(let isOver):
+            RimLine(fraction: 1, color: Theme.Palette.live)
+                .opacity(isOver ? 1 : 0.5)
+                .transition(.opacity)
+        case .warning:
+            RimLine(fraction: 1, color: Theme.Palette.alert)
+                .transition(.opacity)
+        case .level(let level):
+            RimLine(fraction: level.value, color: levelColor(level), showsTrack: true)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: level)
+                .transition(.opacity)
         case nil:
             EmptyView()
         }
@@ -183,15 +199,21 @@ private extension RimShape {
     static let line = RimShape(radius: Theme.Radius.rim + NotchGeometry.lineWidth / 2)
 }
 
-/// What the opened notch says. One row, or a message of up to six lines.
+/// What the opened notch says. A row or two, or a message of up to six lines.
 struct NotchLedge: View {
     let ledge: NotchPriority.Ledge
 
     private static let rowHeight: CGFloat = 36
+    private static let actionsHeight: CGFloat = 52
 
     @MainActor
     static func height(of ledge: NotchPriority.Ledge, width: CGFloat) -> CGFloat {
-        guard case .message = ledge else { return rowHeight }
+        switch ledge {
+        case .recording, .drop, .level, .keepAwake(_, []): return rowHeight
+        case .keepAwake: return rowHeight + actionsHeight
+        case .actions: return actionsHeight
+        case .message: break
+        }
         let host = NSHostingController(rootView: NotchLedge(ledge: ledge))
         let size = host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
         return max(rowHeight, size.height.rounded(.up))
@@ -208,25 +230,30 @@ struct NotchLedge: View {
         switch ledge {
         case .recording:
             NotchRecordingRow(model: RecordingHUDController.shared.model)
-        case .keepAwake(let countdown):
+        case .keepAwake(let countdown, let actions):
+            VStack(spacing: 0) {
+                keepAwake(countdown).frame(height: Self.rowHeight)
+                if !actions.isEmpty { NotchActionsRow(actions: actions).frame(height: Self.actionsHeight) }
+            }
+        case .actions(let actions):
+            NotchActionsRow(actions: actions)
+        case .drop:
             HStack(spacing: Theme.Space.sm) {
-                symbol("cup.and.saucer.fill", Theme.Palette.live)
-                if let countdown {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Text(NotchPriority.timeLeft(countdown.endsAt.timeIntervalSince(context.date)))
-                            .monospacedDigit()
-                    }
-                } else {
-                    Text("Keeping awake")
-                }
+                symbol("tray.and.arrow.down.fill", Theme.Palette.live)
+                Text("Drop to keep it here")
+            }
+        case .level(let level):
+            HStack(spacing: Theme.Space.sm) {
+                // A fixed box: the speaker gains and loses waves, and the number would shift with it.
+                symbol(level.symbolName, level.kind == .brightness ? Theme.Palette.daylight : Theme.Palette.live)
+                    .frame(width: Theme.Space.xl, alignment: .leading)
+                Text(level.kind == .volume ? "Volume" : "Brightness")
                 Spacer(minLength: 0)
-                NotchButton(symbolName: "xmark", label: "Turn off Keep Awake") {
-                    NotchController.shared.turnOffKeepAwake()
-                }
+                Text(level.text).monospacedDigit()
             }
         case .message(let message):
             HStack(spacing: Theme.Space.sm) {
-                symbol(message.symbolName, Theme.Palette.live)
+                symbol(message.symbolName, message.isWarning ? Theme.Palette.alert : Theme.Palette.live)
                 Text(message.text)
                     .lineLimit(6)
                     .fixedSize(horizontal: false, vertical: true)
@@ -235,8 +262,66 @@ struct NotchLedge: View {
         }
     }
 
+    private func keepAwake(_ countdown: NotchPriority.Countdown?) -> some View {
+        HStack(spacing: Theme.Space.sm) {
+            symbol("cup.and.saucer.fill", Theme.Palette.live)
+            if let countdown {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(NotchPriority.timeLeft(countdown.endsAt.timeIntervalSince(context.date)))
+                        .monospacedDigit()
+                }
+            } else {
+                Text("Keeping awake")
+            }
+            Spacer(minLength: 0)
+            NotchButton(symbolName: "xmark", label: "Turn off Keep Awake") {
+                NotchController.shared.turnOffKeepAwake()
+            }
+        }
+    }
+
     private func symbol(_ name: String, _ color: Color) -> some View {
         Image(systemName: name).foregroundStyle(color).accessibilityHidden(true)
+    }
+}
+
+/// Named, not just drawn. Four bare icons would have to be learned.
+private struct NotchActionsRow: View {
+    let actions: [NotchAction]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(actions) { action in
+                NotchActionButton(action: action)
+                if action != actions.last { Spacer(minLength: 0) }
+            }
+        }
+        // Spread across the notch when there are four, and gathered in the middle when there are not.
+        .frame(maxWidth: CGFloat(actions.count) * 44)
+        .padding(.horizontal, -Theme.Space.xs)
+    }
+}
+
+private struct NotchActionButton: View {
+    let action: NotchAction
+    @State private var isHovered = false
+
+    var body: some View {
+        Button { NotchController.shared.choose(action) } label: {
+            VStack(spacing: Theme.Space.xs) {
+                Image(systemName: action.symbolName)
+                    .font(.system(size: Theme.Typography.metric))
+                    .frame(height: Theme.Space.lg)
+                Text(action.title)
+                    .font(.system(size: Theme.Typography.fine))
+                    .fixedSize()
+            }
+            .foregroundStyle(isHovered ? Theme.Palette.live : Theme.Palette.ink)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .clickableCursor()
     }
 }
 

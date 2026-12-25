@@ -2,7 +2,10 @@ import CoreGraphics
 import Foundation
 import os
 
-/// The single `CGEventTap` every feature shares.
+/// The `CGEventTap` every feature shares.
+///
+/// The one exception is `SystemKeyHandler`, which runs a second service of its own while the notch
+/// shows the volume and brightness, so losing that tap doesn't cost the features here theirs.
 ///
 /// Three things here are load-bearing and easy to get wrong:
 ///
@@ -25,7 +28,7 @@ final class EventTapService {
     /// defaults lookup on every keystroke and every drag on the system — and since this callback
     /// runs on the main run loop, that cost is paid by whatever app the user is actually typing
     /// in. A mask can only change through a resync, which rebuilds the tap and re-samples here.
-    private var subscribers: [(feature: EventTapFeature, mask: CGEventMask)] = []
+    private var subscribers: [(feature: EventTapSubscriber, mask: CGEventMask)] = []
 
     var isRunning: Bool { tap != nil }
 
@@ -41,7 +44,7 @@ final class EventTapService {
     /// Rebuilds the tap around exactly these features. Passing an empty array tears it down.
     /// Returns false if the tap could not be created — almost always missing Accessibility.
     @discardableResult
-    func setSubscribers(_ features: [EventTapFeature]) -> Bool {
+    func setSubscribers(_ features: [EventTapSubscriber]) -> Bool {
         stop()
         guard !features.isEmpty else { return true }
         subscribers = features.map { ($0, $0.eventMask) }
