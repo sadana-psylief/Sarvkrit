@@ -107,6 +107,19 @@ final class TrayPanelRenderTests: XCTestCase {
         }
     }
 
+    /// A page that would settle for less than its own height never settles in a window it sizes: each
+    /// pass squeezes it again, and AppKit ends that with an exception.
+    func testNoPageGivesUpHeightWhenSqueezed() {
+        for panel in allPanels {
+            let host = NSHostingController(rootView: panel.content()
+                .environmentObject(AppState.shared)
+                .frame(width: Theme.Size.dropdownWidth))
+            let ideal = host.sizeThatFits(in: CGSize(width: Theme.Size.dropdownWidth, height: CGFloat.infinity))
+            let squeezed = host.sizeThatFits(in: CGSize(width: Theme.Size.dropdownWidth, height: 1))
+            XCTAssertEqual(squeezed.height, ideal.height, accuracy: 0.5, panel.id)
+        }
+    }
+
     func testTheFeaturesPanelLaysOutWithEverySwitchInIt() throws {
         // The tallest thing in the app by some margin — eighteen rows and seven headers — and the
         // one panel that has to scroll rather than grow.

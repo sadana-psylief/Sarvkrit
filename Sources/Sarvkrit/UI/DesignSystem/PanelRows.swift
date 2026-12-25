@@ -96,6 +96,9 @@ struct SplitStat: View {
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+                // May shrink to fit the width, never the height. Otherwise a window sized by this page
+                // shrinks the text, which shrinks the window, until AppKit stops it with an exception.
+                .fixedSize(horizontal: false, vertical: true)
             Label(half.caption, systemImage: half.symbolName)
                 .font(.system(size: Theme.Typography.body))
                 .foregroundStyle(Theme.Palette.inkQuiet)
