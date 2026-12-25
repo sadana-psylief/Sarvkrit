@@ -110,8 +110,8 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.onCancel = { [weak self] in self?.close() }
 
-        let anchor = (icon: window.convertToScreen(button.convert(button.bounds, to: nil)),
-                      visible: screen.visibleFrame)
+        let icon = window.convertToScreen(button.convert(button.bounds, to: nil))
+        let anchor = (icon: MenuPanelPlacement.anchor(icon: icon, in: screen.visibleFrame), visible: screen.visibleFrame)
         self.anchor = anchor
         let height = panel.setContent(
             MenuPanelFrame(onHeight: { [weak self] in self?.resize(to: $0) }) { content() },

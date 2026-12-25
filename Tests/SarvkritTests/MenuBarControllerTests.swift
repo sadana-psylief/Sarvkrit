@@ -38,6 +38,15 @@ final class MenuPanelPlacementTests: XCTestCase {
         XCTAssertTrue(other.contains(frame(under: icon, in: other)))
     }
 
+    func testAnIconThatIsNotInAMenuBarYetStillGetsAWholePanel() {
+        for lost in [CGRect.zero, CGRect(x: 0, y: -24, width: 30, height: 24)] {
+            let anchor = MenuPanelPlacement.anchor(icon: lost, in: visible)
+            XCTAssertGreaterThan(MenuPanelPlacement.maxHeight(under: anchor, in: visible), 800)
+            XCTAssertTrue(visible.contains(frame(under: anchor)))
+        }
+        XCTAssertEqual(MenuPanelPlacement.anchor(icon: icon, in: visible), icon)
+    }
+
     func testTheTallestPanelStaysAboveTheDock() {
         let tallest = MenuPanelPlacement.maxHeight(under: icon, in: visible)
         XCTAssertEqual(frame(height: tallest).minY, visible.minY + MenuPanelPlacement.gap)
@@ -115,7 +124,8 @@ final class MenuBarControllerTests: XCTestCase {
         controller.open()
         settle()
         let panel = try XCTUnwrap(controller.panel)
-        XCTAssertEqual(panel.frame.height, 200, accuracy: 1)
+        let icon = controller.item?.button?.window?.frame ?? .zero
+        XCTAssertEqual(panel.frame.height, 200, accuracy: 1, "with the icon at \(icon)")
         let top = panel.frame.maxY
         for value in [420, 120] as [CGFloat] {
             height.value = value
