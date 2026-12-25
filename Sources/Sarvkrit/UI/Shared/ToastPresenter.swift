@@ -24,6 +24,8 @@ final class ToastPresenter {
     private static let topMargin: CGFloat = 90
 
     func show(_ message: String, symbolName: String) {
+        if NotchController.shared.show(message, symbolName: symbolName) { return }
+
         let panel = self.panel ?? makePanel()
         self.panel = panel
 

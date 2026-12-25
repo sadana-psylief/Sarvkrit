@@ -44,6 +44,7 @@ final class FeatureCategoryTests: XCTestCase {
         XCTAssertEqual(byID["music-blocker"], .sound)
         XCTAssertEqual(byID["volume-mixer"], .sound)
         XCTAssertEqual(byID["privacy-guard"], .sound)
+        XCTAssertEqual(byID["notch"], .system)
         XCTAssertEqual(byID["keep-awake"], .system)
         XCTAssertEqual(byID["system-monitor"], .system)
         XCTAssertEqual(byID["water-reminder"], .system)
