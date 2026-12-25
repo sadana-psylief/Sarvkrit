@@ -45,6 +45,17 @@ enum DockWidgetPhase: Equatable {
 }
 
 enum DockConverter {
+    /// Nil for money, which has too many to list.
+    static let units = ["temperature": ["C", "F", "K"], "length": ["m", "km", "mi", "ft", "in"]]
+
+    static func defaults(for kind: String) -> (from: String, to: String) {
+        switch kind {
+        case "length": return ("km", "mi")
+        case "currency": return ("USD", "EUR")
+        default: return ("C", "F")
+        }
+    }
+
     static func symbol(_ unit: String, kind: String) -> String {
         kind == "temperature" && unit != "K" ? "°" + unit : unit
     }

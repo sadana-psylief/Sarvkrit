@@ -178,6 +178,16 @@ final class DockWidgetStateTests: XCTestCase {
         XCTAssertNil(DockWidgetPhase.staleCaption(fetchedAt: now, now: now))
     }
 
+    func testEveryKindOfUnitStartsWithAPairItCanConvert() {
+        for kind in ["temperature", "length", "currency"] {
+            let units = DockConverter.defaults(for: kind)
+            XCTAssertNotNil(DockConverter.convert(kind: kind, value: 1, from: units.from, to: units.to, rate: 2), kind)
+            if let listed = DockConverter.units[kind] {
+                XCTAssertTrue(listed.contains(units.from) && listed.contains(units.to), kind)
+            }
+        }
+    }
+
     func testTemperatureConversion() {
         let value = DockConverter.convert(kind: "temperature", value: 0, from: "C", to: "F", rate: nil)
         XCTAssertEqual(value ?? 0, 32, accuracy: 0.01)

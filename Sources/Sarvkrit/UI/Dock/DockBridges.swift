@@ -190,8 +190,7 @@ struct DockEmojiFlyout: View {
                 grid(category.symbols)
             }
         }
-        .padding(12)
-        .frame(width: 280)
+        .dockFlyout(width: 288)
     }
 
     private func grid(_ symbols: [String]) -> some View {

@@ -95,6 +95,20 @@ struct DockPlate<Content: View>: View {
     }
 }
 
+extension View {
+    /// What opens from the bar: the same paper as everything else that is read.
+    func dockFlyout(width: CGFloat) -> some View {
+        buttonStyle(.plain)
+            .font(.system(size: Theme.Typography.title))
+            .foregroundStyle(Theme.Palette.ink)
+            .tint(Theme.Palette.live)
+            .padding(Theme.Space.lg)
+            .frame(width: width, alignment: .leading)
+            // Larger than the content, to colour the popover's arrow as well.
+            .background(Theme.Palette.paper.padding(-Theme.Space.xl))
+    }
+}
+
 struct DockCaption: View {
     var text: String
 

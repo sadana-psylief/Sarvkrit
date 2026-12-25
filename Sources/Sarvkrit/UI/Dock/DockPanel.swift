@@ -18,6 +18,7 @@ final class DockController: NSObject {
     private var library: NSPanel?
     private var feature: DockFeature?
     private var isNotchOn: () -> Bool = { false }
+    private var landing: DispatchWorkItem?
 
     func configure(feature: DockFeature, isNotchOn: @escaping () -> Bool) {
         self.feature = feature
@@ -76,11 +77,19 @@ final class DockController: NSObject {
         let origin = DockLayout.origin(edge: profile.edge, barSize: size, visibleFrame: visible,
                                        notchRoom: isNotchOn() && screen.safeAreaInsets.top > 0 ? NotchLedge.oneRow : 0)
         let frame = CGRect(origin: origin, size: size)
+        landing?.cancel()
         if animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let duration = collapsed ? Theme.Motion.rimCloseDuration : Theme.Motion.panelResizeDuration
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = collapsed ? Theme.Motion.rimCloseDuration : Theme.Motion.panelResizeDuration
+                context.duration = duration
                 panel.animator().setFrame(frame, display: true)
             }
+            // Window animations stop while the display sleeps. The bar must not wake up on the wrong side.
+            let landing = DispatchWorkItem { [weak panel] in
+                if let panel, panel.frame != frame { panel.setFrame(frame, display: true) }
+            }
+            self.landing = landing
+            DispatchQueue.main.asyncAfter(deadline: .now() + duration + 0.1, execute: landing)
         } else {
             panel.setFrame(frame, display: true)
         }
@@ -110,6 +119,9 @@ final class DockController: NSObject {
         )
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false
+        // Dark whatever the Mac is set to, like the other tools over the desktop. On the window, so that
+        // its popovers and native controls are too.
+        panel.appearance = NSAppearance(named: .darkAqua)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false

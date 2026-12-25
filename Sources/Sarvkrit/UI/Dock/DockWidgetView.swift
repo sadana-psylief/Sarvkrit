@@ -254,8 +254,7 @@ struct DockWidgetView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(12)
-            .frame(width: 240)
+            .dockFlyout(width: 260)
         }
     }
 
@@ -481,12 +480,13 @@ struct DockWidgetView: View {
             .buttonStyle(.plain)
         }
         .popover(isPresented: presented(.memos(itemID))) {
-            VStack(alignment: .leading) {
+            VStack(alignment: .leading, spacing: Theme.Space.sm) {
+                if feature.memoURLs().isEmpty { DockCaption(text: "No memos yet") }
                 ForEach(feature.memoURLs(), id: \.path) { url in
-                    Button(url.lastPathComponent) { NSWorkspace.shared.open(url) }.buttonStyle(.plain)
+                    Button(url.lastPathComponent) { NSWorkspace.shared.open(url) }
                 }
             }
-            .padding(12)
+            .dockFlyout(width: 240)
         }
     }
 
@@ -842,7 +842,7 @@ private extension NSColor {
     }
 }
 
-private struct DockWidgetEditor: View {
+struct DockWidgetEditor: View {
     @ObservedObject var feature: DockFeature
     var itemID: UUID
     var widget: DockWidget
@@ -851,9 +851,9 @@ private struct DockWidgetEditor: View {
         VStack(alignment: .leading, spacing: 8) {
             switch widget.kind {
             case .clock:
-                field("Timezone", text: optionalString(\.timezoneID))
+                field("Time zone. Empty is this Mac's", text: optionalString(\.timezoneID), prompt: "Asia/Kolkata")
             case .worldClock:
-                field("Zones", text: zones)
+                field("Time zones, separated by commas", text: zones, prompt: "Europe/London")
             case .pomodoro:
                 stepper("Focus", value: int(\.focusMinutes), range: 1...120)
                 stepper("Short break", value: int(\.shortBreakMinutes), range: 1...60)
@@ -870,27 +870,57 @@ private struct DockWidgetEditor: View {
                 }
                 .pickerStyle(.segmented)
             case .githubStars:
-                field("owner/repo", text: string(\.repo))
+                field("Repository", text: string(\.repo), prompt: "owner/name")
             case .weather:
                 field("City", text: string(\.city))
             case .converter:
-                Picker("Kind", selection: string(\.unitKind)) {
+                Picker("Convert", selection: unitKind) {
                     Text("Temperature").tag("temperature")
                     Text("Length").tag("length")
-                    Text("Currency").tag("currency")
+                    Text("Money").tag("currency")
                 }
-                field("From", text: string(\.fromUnit))
-                field("To", text: string(\.toUnit))
+                if let units = DockConverter.units[widget.config.unitKind] {
+                    unit("From", string(\.fromUnit), units)
+                    unit("To", string(\.toUnit), units)
+                } else {
+                    field("From", text: currency(\.fromUnit), prompt: "USD")
+                    field("To", text: currency(\.toUnit), prompt: "EUR")
+                }
             default:
                 EmptyView()
             }
         }
-        .padding(12)
-        .frame(width: 220)
+        .buttonStyle(.bordered)
+        .dockFlyout(width: 260)
     }
 
-    private func field(_ title: String, text: Binding<String>) -> some View {
-        TextField(title, text: text).textFieldStyle(.roundedBorder)
+    private func field(_ title: String, text: Binding<String>, prompt: String = "") -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            DockCaption(text: title)
+            TextField(title, text: text, prompt: Text(prompt)).textFieldStyle(.roundedBorder).labelsHidden()
+        }
+    }
+
+    private func unit(_ title: String, _ selection: Binding<String>, _ units: [String]) -> some View {
+        Picker(title, selection: selection) {
+            ForEach(units, id: \.self) { Text(DockConverter.symbol($0, kind: widget.config.unitKind)).tag($0) }
+        }
+    }
+
+    /// Changes the units with the kind. Left as they were, it would try to turn degrees into miles.
+    private var unitKind: Binding<String> {
+        Binding(get: { widget.config.unitKind }, set: { kind in
+            feature.updateWidget(itemID) {
+                guard kind != $0.unitKind else { return }
+                $0.unitKind = kind
+                ($0.fromUnit, $0.toUnit) = DockConverter.defaults(for: kind)
+            }
+        })
+    }
+
+    private func currency(_ key: WritableKeyPath<DockWidgetConfig, String>) -> Binding<String> {
+        let text = string(key)
+        return Binding(get: { text.wrappedValue }, set: { text.wrappedValue = String($0.uppercased().prefix(3)) })
     }
 
     private func stepper(_ title: String, value: Binding<Int>, range: ClosedRange<Int>) -> some View {

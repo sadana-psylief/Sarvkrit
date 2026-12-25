@@ -143,32 +143,38 @@ struct DockFolderIcon: View {
 struct DockFolderFlyout: View {
     var path: String
 
+    private static let limit = 12
+
     private var children: [URL] {
-        (try? FileManager.default.contentsOfDirectory(
-            at: URL(fileURLWithPath: path),
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
-        )) ?? []
+        let found = (try? FileManager.default.contentsOfDirectory(
+            at: URL(fileURLWithPath: path), includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+        return found.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(44), spacing: 8), count: 4), spacing: 8) {
-            ForEach(children.prefix(16), id: \.path) { url in
+        let children = children
+        VStack(alignment: .leading, spacing: Theme.Space.sm) {
+            if children.isEmpty { DockCaption(text: "Nothing in here") }
+            ForEach(children.prefix(Self.limit), id: \.path) { url in
                 Button {
-                    if url.pathExtension == "app" {
-                        DockActions.openApp(url.path)
-                    } else {
-                        NSWorkspace.shared.open(url)
-                    }
+                    if url.pathExtension == "app" { DockActions.openApp(url.path) } else { NSWorkspace.shared.open(url) }
                 } label: {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                        .resizable()
-                        .frame(width: 36, height: 36)
+                    HStack(spacing: Theme.Space.sm) {
+                        Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                            .resizable()
+                            .frame(width: Theme.Space.xl, height: Theme.Space.xl)
+                        Text(url.deletingPathExtension().lastPathComponent).lineLimit(1).truncationMode(.middle)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
             }
+            Button(children.count > Self.limit ? "\(children.count - Self.limit) more in Finder" : "Open in Finder") {
+                NSWorkspace.shared.open(URL(fileURLWithPath: path))
+            }
+            .foregroundStyle(Theme.Palette.inkQuiet)
         }
-        .padding(12)
+        .dockFlyout(width: 260)
     }
 }
 
