@@ -104,7 +104,7 @@ private struct RuleSummaryRow: View {
                 if let problem = rule.validationProblem {
                     Label(problem, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.Palette.alert)
                 } else {
                     Text(rule.summaryLine)
                         .font(.caption)

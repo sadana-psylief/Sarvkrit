@@ -39,7 +39,7 @@ struct ShortcutRecorderView<Owner: ShortcutOwner>: View {
                     .background(background, in: Capsule())
                     .overlay(
                         Capsule().strokeBorder(
-                            isRecording ? Color.accentColor : .clear,
+                            isRecording ? Theme.Palette.live : .clear,
                             lineWidth: 1
                         )
                     )
@@ -53,7 +53,7 @@ struct ShortcutRecorderView<Owner: ShortcutOwner>: View {
             if let refusal {
                 Text(refusal)
                     .font(.system(size: Theme.Typography.fine))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Palette.alert)
                     .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 210, alignment: .trailing)
@@ -82,7 +82,7 @@ struct ShortcutRecorderView<Owner: ShortcutOwner>: View {
     }
 
     private var background: some ShapeStyle {
-        isRecording ? AnyShapeStyle(Color.accentColor.opacity(0.12))
+        isRecording ? AnyShapeStyle(Theme.Palette.live.opacity(0.12))
                     : AnyShapeStyle(.quaternary.opacity(isHovering ? 0.9 : 0.5))
     }
 

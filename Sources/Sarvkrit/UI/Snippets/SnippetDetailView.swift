@@ -93,7 +93,7 @@ struct SnippetDetailView: View {
 
             if let problem = snippet.validationProblem {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Palette.alert)
                     .help(problem)
             }
             Text(snippet.style == .prefix ? "immediate" : "on space")

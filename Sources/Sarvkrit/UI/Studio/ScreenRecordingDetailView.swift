@@ -9,8 +9,6 @@ struct ScreenRecordingDetailView: View {
         Form {
             Section {
                 Toggle("Enable", isOn: app.binding(for: feature))
-            } header: {
-                header
             }
 
             if let requirement = app.blockingRequirement(for: feature) {
@@ -80,19 +78,5 @@ struct ScreenRecordingDetailView: View {
         }
         .formStyle(.grouped)
         .navigationTitle(feature.title)
-    }
-
-    private var header: some View {
-        HStack(spacing: Theme.Space.md) {
-            FeatureIconTile(symbolName: feature.symbolName, isOn: app.isEnabled(feature))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(feature.title).font(.system(size: Theme.Typography.title, weight: .semibold))
-                Text(feature.summary)
-                    .font(.system(size: Theme.Typography.caption))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-        .padding(.bottom, Theme.Space.sm)
     }
 }

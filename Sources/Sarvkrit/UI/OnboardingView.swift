@@ -1,66 +1,37 @@
 import SwiftUI
 
-/// Three beats: what Sarvkrit does, why it needs Accessibility, grant it.
+/// What Sarvkrit looks like at work, and only then what it needs.
 ///
-/// The permission poll flips the row to a checkmark live, so the user never has to come back
-/// and click something to confirm. That instant flip is what makes the step feel handled
-/// rather than abandoned.
+/// The first thing here can be tried without giving the app any access. The permission poll flips its
+/// row by itself, so there is nothing to come back and confirm.
 struct OnboardingView: View {
     @EnvironmentObject private var app: AppState
     var onFinish: () -> Void
 
     var body: some View {
-        Form {
-            Section {
-                VStack(alignment: .leading, spacing: Theme.Space.sm) {
-                    Text("Welcome to Sarvkrit")
-                        .font(.title2.weight(.semibold))
-                    Text("The things macOS does differently than you'd expect — fixed. Turn each one on or off whenever you like.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.vertical, Theme.Space.sm)
+        VStack(spacing: 0) {
+            if let notch = app.features.compactMap({ $0 as? NotchFeature }).first,
+               let keepAwake = app.features.compactMap({ $0 as? KeepAwakeFeature }).first {
+                NotchTrial(notch: notch, keepAwake: keepAwake)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding([.horizontal, .top], Theme.Space.xl)
             }
+            Form { access }
+                .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
+        }
+        .background(Theme.Palette.paper)
+        .navigationTitle("Set Up Sarvkrit")
+    }
 
-            Section {
-                Text("""
-                    Sarvkrit watches for the specific keys and clicks you've switched on, and \
-                    nothing else. It doesn't record what you type, and none of it leaves \
-                    your Mac. macOS calls this Accessibility access because it's the same \
-                    permission apps use to control the interface on your behalf.
-                    """)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } header: {
-                Text("Why Accessibility access")
-            } footer: {
-                // The update check is on by default and macOS announces it as a background item
-                // on the next launch. Saying so here means that notification is something the
-                // user was told about, rather than something that appears out of nowhere.
-                Text("""
-                    Separately: Sarvkrit asks sarvkrit.com once a day whether there's a newer \
-                    version. That check runs as a background item you can switch off in Settings. \
-                    It can also count this Mac anonymously, and the menu tells you before it does.
-                    """)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+    private var access: some View {
+        Section {
+            LabeledContent("Accessibility access") {
+                Label(app.permissions.isTrusted ? "Granted" : "Not granted yet",
+                      systemImage: app.permissions.isTrusted ? "checkmark" : "circle.dashed")
+                    .foregroundStyle(Theme.Palette.inkQuiet)
             }
-
-            Section {
-                LabeledContent("Accessibility access") {
-                    HStack(spacing: Theme.Space.sm) {
-                        Image(systemName: app.permissions.isTrusted
-                              ? "checkmark.circle.fill" : "circle.dashed")
-                            .foregroundStyle(app.permissions.isTrusted ? .green : .secondary)
-                            .accessibilityHidden(true)
-                        Text(app.permissions.isTrusted ? "Granted" : "Waiting…")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
+            HStack(spacing: Theme.Space.md) {
                 if app.permissions.isTrusted {
                     Button("Continue") {
                         app.hasCompletedOnboarding = true
@@ -68,23 +39,96 @@ struct OnboardingView: View {
                     }
                     .keyboardShortcut(.defaultAction)
                 } else {
-                    HStack(spacing: Theme.Space.md) {
-                        Button("Grant Access…") { app.permissions.requestAccess() }
-                            .keyboardShortcut(.defaultAction)
-                        // macOS only shows its own prompt once per install, so the direct
-                        // link is the reliable path on every run after the first.
-                        Button("Open System Settings") { app.permissions.openSystemSettings() }
-                    }
-                }
-            } footer: {
-                if !app.permissions.isTrusted {
-                    Text("In System Settings, turn on Sarvkrit under Privacy & Security → Accessibility. This screen updates on its own once you do.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Button("Allow Access…") { app.permissions.requestAccess() }
+                        .keyboardShortcut(.defaultAction)
+                    // macOS only shows its own prompt once per install, so the direct link is the
+                    // reliable path on every run after the first.
+                    Button("Open System Settings") { app.permissions.openSystemSettings() }
+                    Spacer(minLength: 0)
+                    // Not finished, so this page stays in the sidebar.
+                    Button("Not Now", action: onFinish).buttonStyle(.link)
                 }
             }
+        } header: {
+            Text("For keys, clicks and windows")
+        } footer: {
+            // The update check is on by default and macOS announces it as a background item on the next
+            // launch, so it is said here first.
+            Text("""
+                Some features need Accessibility access. With it, Sarvkrit watches only for the keys and \
+                clicks you switch on. It doesn't record what you type, and none of it leaves your Mac.
+
+                Separately, Sarvkrit asks sarvkrit.com once a day whether there's a newer version. That \
+                runs as a background item you can switch off in Settings. It can also count this Mac \
+                anonymously, and the menu tells you before it does.
+                """)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
-        .formStyle(.grouped)
-        .navigationTitle("Set Up Sarvkrit")
+    }
+}
+
+/// The notch with a real Keep Awake countdown.
+///
+/// Not the volume, which would need the access this page has not asked for yet.
+struct NotchTrial: View {
+    @ObservedObject var notch: NotchFeature
+    @ObservedObject var keepAwake: KeepAwakeFeature
+    @EnvironmentObject private var app: AppState
+
+    /// What to put back.
+    @State private var before: (notch: Bool, duration: KeepAwakeDuration)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            KeepAwakePreview(feature: keepAwake)
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                Text("Welcome to Sarvkrit")
+                    .font(.system(size: Theme.Typography.stat, weight: .semibold))
+                    .foregroundStyle(Theme.Palette.ink)
+                Text("""
+                    When Sarvkrit is busy, a thin line shows it at the top of your screen. It drains as \
+                    time runs out. Point at it for more.
+                    """)
+                    .foregroundStyle(Theme.Palette.inkQuiet)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if before != nil, keepAwake.isRunning {
+                HStack {
+                    Text("Your Mac will stay awake for 30 minutes. Look at the top of your screen.")
+                        .foregroundStyle(Theme.Palette.ink)
+                    Spacer(minLength: Theme.Space.md)
+                    Button("Turn It Off", action: stop)
+                }
+            } else if !keepAwake.isRunning, !keepAwake.lidClosed {
+                // With the lid setting on, starting would ask for a password.
+                Button("Try It: Keep My Mac Awake for 30 Minutes", action: start)
+            }
+        }
+    }
+
+    private func start() { before = Self.start(notch, keepAwake, in: app) }
+
+    private func stop() {
+        if let before { Self.stop(notch, keepAwake, in: app, putBack: before) }
+        before = nil
+    }
+
+    static func start(_ notch: NotchFeature, _ keepAwake: KeepAwakeFeature,
+                      in app: AppState) -> (notch: Bool, duration: KeepAwakeDuration) {
+        let before = (app.isEnabled(notch), keepAwake.duration)
+        app.setEnabled(notch, true)
+        keepAwake.duration = .thirtyMinutes
+        // Off first: a countdown that ran out leaves the switch on with nothing behind it.
+        app.setEnabled(keepAwake, false)
+        app.setEnabled(keepAwake, true)
+        return before
+    }
+
+    static func stop(_ notch: NotchFeature, _ keepAwake: KeepAwakeFeature, in app: AppState,
+                     putBack before: (notch: Bool, duration: KeepAwakeDuration)) {
+        app.setEnabled(keepAwake, false)
+        keepAwake.duration = before.duration
+        app.setEnabled(notch, before.notch)
     }
 }

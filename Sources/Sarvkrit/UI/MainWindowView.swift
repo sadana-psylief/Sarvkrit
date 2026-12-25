@@ -51,6 +51,7 @@ struct MainWindowView: View {
             minWidth: Theme.Size.windowMin.width,
             minHeight: Theme.Size.windowMin.height
         )
+        .tint(Theme.Palette.live)
         .onAppear {
             selection = selection ?? defaultSelection
             // Opening the window is one of the four moments the update feed is re-read. The

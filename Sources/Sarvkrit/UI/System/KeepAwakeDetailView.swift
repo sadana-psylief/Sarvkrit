@@ -48,7 +48,7 @@ struct KeepAwakeDetailView: View {
                 ))
                 LabeledContent("System sleep") {
                     Text(feature.lidClosedActive ? "Disabled" : "Normal")
-                        .foregroundStyle(feature.lidClosedActive ? Color.orange : Color.secondary)
+                        .foregroundStyle(feature.lidClosedActive ? Theme.Palette.ink : Theme.Palette.inkQuiet)
                 }
             } header: {
                 Text("Lid Closed")
@@ -83,7 +83,7 @@ struct KeepAwakeDetailView: View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             Label("Your Mac still can't sleep", systemImage: "exclamationmark.triangle.fill")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.Palette.alert)
             // Deliberately doesn't name a cause. It used to say the Mac had restarted, which was
             // one of the two ways to get here and reads as nonsense in the other — declining the
             // password prompt on the way out leaves the flag set in the same session.

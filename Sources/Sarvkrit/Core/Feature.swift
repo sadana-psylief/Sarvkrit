@@ -217,7 +217,11 @@ protocol Feature: AnyObject {
     /// substitute their own. Returning nil — the default — keeps the generic pane.
     @MainActor func makeDetailView() -> AnyView?
 
-    /// The panels this feature puts in the menu bar, in strip order.
+    /// What the feature looks like at work, shown at the top of its page. Nil, the default, for the many
+    /// that have nothing to look at.
+    @MainActor func makePreview() -> AnyView?
+
+    /// The pages this feature adds to the menu panel, in order.
     ///
     /// This replaced `makeTrayView()`, which could only append content *underneath* the feature's
     /// own switch. That was right while the panel was a switchboard and wrong once a feature had
@@ -226,9 +230,9 @@ protocol Feature: AnyObject {
     /// turned them on.
     ///
     /// A feature may return several — the system monitor returns System, Network, Disks and Power,
-    /// because a 420pt window holds one card comfortably and four badly — or share one id with
-    /// other features, which `TrayPanel.merged(_:)` collapses into a single tab. Returning `[]`,
-    /// the default, means the feature appears only as a switch in the Features tab.
+    /// because the panel holds one of them comfortably and four badly — or share one id with
+    /// other features, which `TrayPanel.merged(_:)` turns into a single page. Returning `[]`,
+    /// the default, means the feature appears only as a switch on the Features page.
     ///
     /// Only called for features that are switched on and not blocked, so an implementation never
     /// has to check either — unless `panelIsItsOwnSwitch` says otherwise.
@@ -253,6 +257,7 @@ extension Feature {
     func deactivate() {}
     func userDidDisable() {}
     @MainActor func makeDetailView() -> AnyView? { nil }
+    @MainActor func makePreview() -> AnyView? { nil }
     @MainActor func trayPanels() -> [TrayPanel] { [] }
     var panelIsItsOwnSwitch: Bool { false }
 

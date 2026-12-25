@@ -56,3 +56,22 @@ struct RimMeter<Line: Shape>: View {
 
     private static var style: SwiftUI.StrokeStyle { SwiftUI.StrokeStyle(lineWidth: Theme.Metrics.meterHeight, lineCap: .round) }
 }
+
+/// Processor, memory and heat: the three worth seeing before anything is opened.
+struct MonitorGauges: View {
+    @ObservedObject var monitor: SystemMonitorFeature
+
+    var body: some View {
+        let snapshot = monitor.reading.snapshot
+        let memory = snapshot.memory
+        HStack(spacing: Theme.Space.sm) {
+            RimGauge(fraction: snapshot.cpu?.usage.map { $0 / 100 },
+                     value: snapshot.cpu?.usage.map { "\(Int(min(100, $0).rounded()))" }, label: "CPU %")
+            RimGauge(fraction: memory?.usagePercent.map { $0 / 100 },
+                     value: memory.map { String(format: "%.0f", Double($0.used) / 1_073_741_824) },
+                     label: "Memory GB")
+            RimGauge(fraction: snapshot.cpu?.celsius.map { $0 / 100 },
+                     value: snapshot.cpu?.celsius.map { "\(Int($0.rounded()))°" }, label: "Heat")
+        }
+    }
+}
