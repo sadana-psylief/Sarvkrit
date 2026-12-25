@@ -27,6 +27,29 @@ actor StudioExporter {
 
     private var isCancelled = false
 
+    /// How many frames are worked on at the same time.
+    ///
+    /// **Scaling the recording's picture is most of an export's time and uses one core**, while
+    /// decoding and encoding are done by the media engine and wait for it. Two cores are left for
+    /// the rest of the Mac. Past eight nothing gets faster, and each frame in hand costs memory for
+    /// its decoded picture and its scaled one.
+    static func framesAtOnce(cores: Int = ProcessInfo.processInfo.activeProcessorCount) -> Int {
+        min(8, max(1, cores - 2))
+    }
+
+    /// A frame whose picture is being scaled on another thread, and everything needed to finish it.
+    private struct PendingFrame {
+        let index: Int
+        let placed: (clip: Clip, sourceTime: TimeInterval)
+        let clipSource: Range<TimeInterval>?
+        let sources: FrameSources
+        let scaling: Task<ScaledFrame, Never>?
+    }
+
+    /// Carries pictures between threads. They are never changed after they are made.
+    private struct ScaledFrame: @unchecked Sendable { let screen: StudioRenderer.ScaledScreen? }
+    private struct DecodedFrame: @unchecked Sendable { let screen: CGImage }
+
     /// **One exporter, one export.** `export` used to clear this flag on entry, which quietly
     /// dropped any Cancel that arrived while the asset was being read and the writer built — a
     /// window of real duration, and exactly when somebody who mis-clicked Export would press it.
@@ -159,6 +182,7 @@ actor StudioExporter {
         }
         writer.startSession(atSourceTime: .zero)
 
+        var pending: [PendingFrame] = []
         do {
             // **Written first, and finished before a single frame goes in.** An `AVAssetWriter` with
             // two open inputs will not let either run ahead of the other, so writing every frame and
@@ -173,8 +197,47 @@ actor StudioExporter {
             let duration = project.duration
             let total = max(1, Int(duration * Double(fps)))
             let cache = StudioRenderer.Cache()
+            let framesAtOnce = Self.framesAtOnce()
             var decoded: CGImage?
             var decodedUntil: TimeInterval = -1
+
+            /// Finishes the oldest frame in hand and writes it, so frames go into the file in order
+            /// whatever order their scaling ends in.
+            func writeNext() async throws {
+                let frame = pending.removeFirst()
+                var sources = frame.sources
+                sources.scaledScreen = await frame.scaling?.value.screen
+
+                // **Drawn straight into the encoder's buffer, at the size the file will be.** This
+                // used to composite a whole frame at canvas size — six megapixels for a Retina
+                // capture — and then shrink it into the buffer with a second full-frame draw, so a
+                // 1080p export paid for three times the pixels it kept, twice.
+                guard let buffer = Self.makeBuffer(size: output, pool: adaptor.pixelBufferPool)
+                else { throw ExportError.cannotWrite }
+                Self.draw(into: buffer, canvas: canvas) { context in
+                    StudioRenderer.draw(project: project, sourceTime: frame.placed.sourceTime,
+                                        events: events, sources: sources,
+                                        canvas: canvas, imageRect: imageRect,
+                                        in: context, cache: cache,
+                                        clipSource: frame.clipSource,
+                                        outputTime: Double(frame.index) / Double(fps),
+                                        cameraStart: cameraStartOffset)
+                }
+
+                while !input.isReadyForMoreMediaData {
+                    // A writer that has failed never becomes ready again; waiting on it was a loop
+                    // with no way out.
+                    guard writer.status == .writing else { throw ExportError.cannotWrite }
+                    try? await Task.sleep(nanoseconds: 2_000_000)
+                }
+                // **Checked, because ignoring it hid a dead writer.** A refused frame means the
+                // writer has failed, and every frame rendered after it was work thrown away.
+                guard adaptor.append(buffer,
+                                     withPresentationTime: CMTime(value: CMTimeValue(frame.index),
+                                                                  timescale: CMTimeScale(fps)))
+                else { throw ExportError.cannotWrite }
+                onProgress(Progress(completed: frame.index + 1, total: total))
+            }
 
             for index in 0..<total {
                 if isCancelled { throw ExportError.cancelled }
@@ -212,40 +275,30 @@ actor StudioExporter {
                     }
                 }
 
-                // **Drawn straight into the encoder's buffer, at the size the file will be.** This
-                // used to composite a whole frame at canvas size — six megapixels for a Retina
-                // capture — and then shrink it into the buffer with a second full-frame draw, so a
-                // 1080p export paid for three times the pixels it kept, twice.
-                guard let buffer = Self.makeBuffer(size: output, pool: adaptor.pixelBufferPool)
-                else { throw ExportError.cannotWrite }
-                let sources = FrameSources(screen: decoded, camera: decodedCamera,
-                                           wallpaper: wallpaper, media: media)
                 let clipSource = placed.clip.sourceEnd > placed.clip.sourceStart
                     ? placed.clip.sourceStart..<placed.clip.sourceEnd
                     : nil
-                Self.draw(into: buffer, canvas: canvas) { context in
-                    StudioRenderer.draw(project: project, sourceTime: placed.sourceTime,
-                                        events: events, sources: sources,
-                                        canvas: canvas, imageRect: imageRect,
-                                        in: context, cache: cache,
-                                        clipSource: clipSource,
-                                        outputTime: outputTime,
-                                        cameraStart: cameraStartOffset)
+                let scaling = decoded.map { screen in
+                    let frame = DecodedFrame(screen: screen)
+                    return Task.detached(priority: Task.currentPriority) {
+                        autoreleasepool {
+                            ScaledFrame(screen: StudioRenderer.scaledScreen(
+                                frame.screen, project: project, sourceTime: placed.sourceTime,
+                                events: events, canvas: canvas, imageRect: imageRect,
+                                output: output, clipSource: clipSource))
+                        }
+                    }
                 }
-
-                while !input.isReadyForMoreMediaData {
-                    // A writer that has failed never becomes ready again; waiting on it was a loop
-                    // with no way out.
-                    guard writer.status == .writing else { throw ExportError.cannotWrite }
-                    try? await Task.sleep(nanoseconds: 2_000_000)
-                }
-                // **Checked, because ignoring it hid a dead writer.** A refused frame means the
-                // writer has failed, and every frame rendered after it was work thrown away.
-                guard adaptor.append(buffer,
-                                     withPresentationTime: CMTime(value: CMTimeValue(index),
-                                                                  timescale: CMTimeScale(fps)))
-                else { throw ExportError.cannotWrite }
-                onProgress(Progress(completed: index + 1, total: total))
+                pending.append(PendingFrame(
+                    index: index, placed: placed, clipSource: clipSource,
+                    sources: FrameSources(screen: decoded, camera: decodedCamera,
+                                          wallpaper: wallpaper, media: media),
+                    scaling: scaling))
+                if pending.count >= framesAtOnce { try await writeNext() }
+            }
+            while !pending.isEmpty {
+                if isCancelled { throw ExportError.cancelled }
+                try await writeNext()
             }
 
             input.markAsFinished()
@@ -254,6 +307,8 @@ actor StudioExporter {
             cameraReader?.cancelReading()
             guard writer.status == .completed else { throw ExportError.cannotWrite }
         } catch {
+            // Frames still being scaled are left to finish, so nothing is running once this returns.
+            for frame in pending { _ = await frame.scaling?.value }
             if error as? ExportError != .cancelled {
                 log.error("export failed: \(Self.reason(writer.error ?? error), privacy: .public)")
             }

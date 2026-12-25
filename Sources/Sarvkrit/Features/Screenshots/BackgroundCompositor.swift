@@ -21,10 +21,13 @@ enum BackgroundCompositor {
         var base: CGImage?
         /// The already-loaded wallpaper, for `.image`. Nil means the file has gone.
         var wallpaper: CGImage?
+        /// `base` already blurred for this canvas, when the caller made it beforehand.
+        var backdrop: CGImage?
 
-        init(base: CGImage? = nil, wallpaper: CGImage? = nil) {
+        init(base: CGImage? = nil, wallpaper: CGImage? = nil, backdrop: CGImage? = nil) {
             self.base = base
             self.wallpaper = wallpaper
+            self.backdrop = backdrop
         }
     }
 
@@ -148,8 +151,9 @@ enum BackgroundCompositor {
                                     into: rect.size))
             context.restoreGState()
         case .blurred(let blur):
-            guard let base = sources.base,
-                  let backdrop = BlurredBackdrop.render(base, size: rect.size, blur: blur) else {
+            guard let backdrop = sources.backdrop ?? sources.base.flatMap({
+                BlurredBackdrop.render($0, size: rect.size, blur: blur)
+            }) else {
                 draw(BackgroundCatalogue.mesh(for: "slate"), in: rect, context: context)
                 return
             }

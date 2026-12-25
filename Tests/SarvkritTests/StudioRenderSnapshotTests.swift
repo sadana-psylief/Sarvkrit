@@ -154,8 +154,68 @@ final class StudioRenderSnapshotTests: XCTestCase {
         XCTAssertEqual(png(try render(project(), at: 4)), png(try render(project(), at: 4)))
     }
 
-    /// Past the end of the recording there is no frame to show. The surround should still be drawn
-    /// rather than the whole thing coming back black or nil.
+    /// **The export scales several frames' pictures at once, then finishes each in turn.** The
+    /// result has to be the frame the canvas draws in one go, with every layer on top of it.
+    func testAScreenScaledBeforehandDrawsTheSameFrame() throws {
+        for deviceFrame in [nil, DeviceFrame.macBook.id] {
+            var project = project()
+            project.deviceFrame.frameID = deviceFrame
+            project.zooms = [ZoomSegment(start: 0.5, end: 4, level: 2, anchor: .followCursor)]
+            project.captions = [Caption(words: (0..<8).map {
+                TranscriptWord(text: "word\($0)", start: Double($0) * 0.5, duration: 0.5)
+            })]
+            project.textOverlays = [TextOverlay(start: 0, end: 5, text: "A title")]
+            project.masks = [StudioMask(mode: .secureBlur,
+                                        rects: [CGRect(x: 100, y: 100, width: 200, height: 90)],
+                                        start: 0, end: 5)]
+            project.pointerHighlights = [PointerHighlight(start: 1, end: 4)]
+            let picture = try screen()
+            let log = events()
+            let (canvas, imageRect) = StudioRenderer.layout(for: project)
+            // Not a whole fraction of the canvas, so the picture's edges fall between pixels.
+            let output = CGSize(width: 614, height: (614 * canvas.height / canvas.width).rounded())
+
+            func pixels(_ index: Int, scaled: StudioRenderer.ScaledScreen?,
+                        _ cache: StudioRenderer.Cache) throws -> [UInt8] {
+                let width = Int(output.width), height = Int(output.height)
+                let context = try XCTUnwrap(CGContext(
+                    data: nil, width: width, height: height, bitsPerComponent: 8,
+                    bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+                        | CGBitmapInfo.byteOrder32Little.rawValue))
+                context.interpolationQuality = .high
+                context.translateBy(x: 0, y: output.height)
+                context.scaleBy(x: output.width / canvas.width, y: -output.height / canvas.height)
+                var sources = FrameSources(screen: picture, camera: picture)
+                sources.scaledScreen = scaled
+                StudioRenderer.draw(project: project, sourceTime: Double(index) * 0.1, events: log,
+                                    sources: sources, canvas: canvas, imageRect: imageRect,
+                                    in: context, cache: cache, outputTime: Double(index) * 0.1)
+                let data = try XCTUnwrap(context.data)
+                return Array(UnsafeRawBufferPointer(start: data, count: width * height * 4))
+            }
+
+            let count = 48
+            let lock = NSLock()
+            var scaled = [StudioRenderer.ScaledScreen?](repeating: nil, count: count)
+            DispatchQueue.concurrentPerform(iterations: count) { index in
+                let one = StudioRenderer.scaledScreen(
+                    picture, project: project, sourceTime: Double(index) * 0.1, events: log,
+                    canvas: canvas, imageRect: imageRect, output: output)
+                lock.withLock { scaled[index] = one }
+            }
+
+            let cache = StudioRenderer.Cache()
+            for index in 0..<count {
+                let direct = try pixels(index, scaled: nil, cache)
+                let staged = try pixels(index, scaled: try XCTUnwrap(scaled[index]), cache)
+                let worst = zip(direct, staged).reduce(0) { max($0, abs(Int($1.0) - Int($1.1))) }
+                // Two levels of rounding where the picture's own edge is blended twice.
+                XCTAssertLessThanOrEqual(worst, 2, "frame \(index) is off by \(worst) levels")
+            }
+        }
+    }
+
     func testAMissingScreenFrameStillDrawsTheSurround() throws {
         let frame = try XCTUnwrap(StudioRenderer.frame(of: project(), atSource: 99,
                                                        events: events(),

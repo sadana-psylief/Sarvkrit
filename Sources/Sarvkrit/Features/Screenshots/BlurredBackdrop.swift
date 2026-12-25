@@ -62,8 +62,13 @@ enum BlurredBackdrop {
         return rendered
     }
 
-    private static func draw(_ image: CGImage, size: CGSize,
-                             blur: CaptureBackground.Blur) -> CGImage? {
+    /// The same picture, neither looked up nor kept.
+    ///
+    /// For a video export, which needs a different one for every frame and never the same one twice:
+    /// through the cache, each stayed there with the full-size capture it came from, and a
+    /// 20-second export held several gigabytes of them.
+    static func draw(_ image: CGImage, size: CGSize,
+                     blur: CaptureBackground.Blur) -> CGImage? {
         // How small to go. One pixel of the small image becomes one blur radius of the large one,
         // which is what makes `amount` mean the same thing at every capture size. Floored at 2:
         // a one-pixel intermediate is a flat average, and the backdrop stops responding to the
@@ -91,7 +96,9 @@ enum BlurredBackdrop {
             let level: CGFloat = blur.tint > 0 ? 1 : 0
             full.setFillColor(CGColor(srgbRed: level, green: level, blue: level,
                                       alpha: min(abs(blur.tint), 1)))
-            full.fill(CGRect(origin: .zero, size: size))
+            // Every pixel of the bitmap, so there is no soft edge to draw: an export runs this on
+            // several threads at once. See `StudioRenderer.scaledScreen`.
+            full.fill(CGRect(x: 0, y: 0, width: full.width, height: full.height))
         }
         return full.makeImage()
     }
