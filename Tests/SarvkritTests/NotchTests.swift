@@ -32,7 +32,7 @@ final class NotchPriorityTests: XCTestCase {
 
         var hovered = endless
         hovered.isHovered = true
-        XCTAssertEqual(show(hovered).ledge, .keepAwake(nil))
+        XCTAssertEqual(show(hovered).ledge, .keepAwake(nil, []))
     }
 
     func testRecordingControlsShowThemselvesWhenTheyAreNeeded() {
@@ -67,10 +67,50 @@ final class NotchPriorityTests: XCTestCase {
         XCTAssertLessThanOrEqual(NotchPriority.Message(text: String(repeating: "x", count: 900), symbolName: "doc").duration, 6)
     }
 
+    func testPointingAtAnIdleNotchOffersTheActions() {
+        let idle = Situation(actions: [.capture, .shelf])
+        XCTAssertEqual(show(idle), .nothing, "nothing is drawn until you point")
+        XCTAssertTrue(NotchPriority.respondsToHover(idle))
+        XCTAssertEqual(show(Situation(actions: [.capture, .shelf], isHovered: true)).ledge,
+                       .actions([.capture, .shelf]))
+    }
+
+    func testTheActionsStayReachableWhileKeepingAwakeButNotWhileRecording() {
+        let awake = Situation(keepAwake: .init(countdown: hour), actions: [.shelf], isHovered: true)
+        XCTAssertEqual(show(awake).ledge, .keepAwake(hour, [.shelf]))
+        let recording = Situation(recording: .init(), actions: [.shelf], isHovered: true)
+        XCTAssertEqual(show(recording).ledge, .recording)
+    }
+
+    func testADragOverTheNotchComesBeforeEverything() {
+        let busy = Situation(recording: .init(isPaused: true), keepAwake: .init(countdown: hour),
+                             message: message, drag: .overTheNotch, isHovered: true)
+        XCTAssertEqual(show(busy), .init(line: .drop(isOver: true), ledge: .drop))
+    }
+
+    func testADragElsewhereOnlyHints() {
+        XCTAssertEqual(show(Situation(drag: .elsewhere)), .init(line: .drop(isOver: false)))
+        XCTAssertEqual(show(Situation(recording: .init(), drag: .elsewhere)).line, .recording(isPaused: false))
+    }
+
+    func testAWarningTakesTheLineFromKeepAwakeButNotFromARecording() {
+        let hot = NotchPriority.Message(text: "Hot", symbolName: "thermometer.high", isWarning: true)
+        XCTAssertEqual(show(Situation(keepAwake: .init(countdown: hour), message: hot)).line, .warning)
+        XCTAssertEqual(show(Situation(recording: .init(), message: hot)).line, .recording(isPaused: false))
+        XCTAssertGreaterThan(hot.duration, message.duration)
+    }
+
+    func testEachActionBelongsToARealFeature() {
+        let ids = Set(FeatureRegistry.makeAll().map(\.id))
+        for action in NotchAction.allCases {
+            XCTAssertTrue(ids.contains(action.featureID), "\(action) would never appear")
+        }
+    }
+
     func testOnlyAMessageLetsClicksThrough() {
         XCTAssertFalse(NotchPriority.Ledge.message(message).takesClicks)
         XCTAssertTrue(NotchPriority.Ledge.recording.takesClicks)
-        XCTAssertTrue(NotchPriority.Ledge.keepAwake(nil).takesClicks)
+        XCTAssertTrue(NotchPriority.Ledge.keepAwake(nil, []).takesClicks)
     }
 
     func testKeepAwakeStaysOutOfFullScreen() {
@@ -98,6 +138,35 @@ final class NotchPriorityTests: XCTestCase {
         XCTAssertEqual(NotchPriority.timeLeft(52 * 60), "52 min left")
         XCTAssertEqual(NotchPriority.timeLeft(3_600), "1 h left")
         XCTAssertEqual(NotchPriority.timeLeft(72 * 60), "1 h 12 min left")
+    }
+}
+
+final class NotchWarningTests: XCTestCase {
+    private let start = Date(timeIntervalSince1970: 0)
+
+    func testOnlyRealTroubleWarns() {
+        XCTAssertNil(NotchWarning.heat(.fair))
+        XCTAssertEqual(NotchWarning.heat(.serious), .hot)
+        XCTAssertNil(NotchWarning.memory(.warning), "macOS says this for hours on a Mac that is fine")
+        XCTAssertEqual(NotchWarning.memory(.critical), .memoryFull)
+    }
+
+    func testItIsSaidOnceNotEveryTimeTheLimitIsCrossed() {
+        var gate = NotchWarningGate()
+        XCTAssertTrue(gate.shouldSay(.hot, from: .heat, at: start))
+        XCTAssertFalse(gate.shouldSay(.hot, from: .heat, at: start + 5))
+        XCTAssertFalse(gate.shouldSay(nil, from: .heat, at: start + 10))
+        XCTAssertFalse(gate.shouldSay(.hot, from: .heat, at: start + 20), "hovering at the limit")
+        XCTAssertFalse(gate.shouldSay(nil, from: .heat, at: start + 30))
+        XCTAssertTrue(gate.shouldSay(.hot, from: .heat, at: start + 30 + NotchWarningGate.quietTime))
+    }
+
+    func testGettingWorseIsNewsAndGettingBetterIsNot() {
+        var gate = NotchWarningGate()
+        XCTAssertTrue(gate.shouldSay(.hot, from: .heat, at: start))
+        XCTAssertTrue(gate.shouldSay(.veryHot, from: .heat, at: start + 60))
+        XCTAssertFalse(gate.shouldSay(.hot, from: .heat, at: start + 9_999))
+        XCTAssertTrue(gate.shouldSay(.memoryFull, from: .memory, at: start + 61), "a separate matter")
     }
 }
 
@@ -188,8 +257,16 @@ final class NotchRenderTests: XCTestCase {
             ("recording", .init(line: .recording(isPaused: false))),
             ("recording-open", .init(line: .recording(isPaused: false), ledge: .recording)),
             ("awake", .init(line: .countdown(countdown))),
-            ("awake-open", .init(line: .countdown(countdown), ledge: .keepAwake(countdown))),
-            ("awake-endless", .init(ledge: .keepAwake(nil))),
+            ("awake-open", .init(line: .countdown(countdown), ledge: .keepAwake(countdown, []))),
+            ("awake-actions", .init(line: .countdown(countdown),
+                                    ledge: .keepAwake(countdown, NotchAction.allCases))),
+            ("actions", .init(ledge: .actions(NotchAction.allCases))),
+            ("actions-two", .init(ledge: .actions([.capture, .shelf]))),
+            ("drop-elsewhere", .init(line: .drop(isOver: false))),
+            ("drop-over", .init(line: .drop(isOver: true), ledge: .drop)),
+            ("warning", .init(line: .warning, ledge: .message(.init(
+                text: NotchWarning.veryHot.text, symbolName: NotchWarning.veryHot.symbolName, isWarning: true)))),
+            ("awake-endless", .init(ledge: .keepAwake(nil, []))),
             ("message", .init(ledge: .message(.init(text: "Parked on the shelf",
                                                     symbolName: "tray.and.arrow.down.fill")))),
             ("message-long", .init(line: .recording(isPaused: false),
@@ -197,7 +274,8 @@ final class NotchRenderTests: XCTestCase {
                                                          symbolName: "exclamationmark.triangle")))),
         ]
         for (place, geometry) in [("notch", notched), ("plain", plain)] {
-            for (name, presentation) in states {
+            // Only a real notch is offered as a place to drop things.
+            for (name, presentation) in states where geometry.hasNotch || !name.hasPrefix("drop") {
                 let image = try draw(presentation, geometry)
                 XCTAssertTrue(hasInk(image), "\(place)-\(name) drew nothing")
                 if let folder = ProcessInfo.processInfo.environment["SARVKRIT_PREVIEW_DIR"], !folder.isEmpty {

@@ -32,18 +32,7 @@ struct ShelfView: View {
             // The providers are ignored: `NSPasteboard.drag` carries the same drop in the form
             // `PasteboardReader` already knows how to read, so the app has one reader rather than
             // two that disagree about what a Finder file looks like.
-            let items = ShelfDropReader.items(
-                from: NSPasteboard(name: .drag),
-                store: store,
-                sourceBundleID: FrontmostAppMonitor.shared.bundleID
-            )
-            guard !items.isEmpty else { return false }
-            store.add(items)
-            ToastPresenter.shared.show(
-                items.count == 1 ? "Parked on the shelf" : "\(items.count) items parked",
-                symbolName: "tray.and.arrow.down.fill"
-            )
-            return true
+            return ShelfController.shared.park(NSPasteboard(name: .drag))
         }
     }
 

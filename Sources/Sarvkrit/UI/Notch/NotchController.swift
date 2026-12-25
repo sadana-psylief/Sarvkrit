@@ -5,7 +5,8 @@ import SwiftUI
 /// Runs the notch: gathers what is live, asks `NotchPriority` what to show, and keeps one window per
 /// display showing it.
 ///
-/// With nothing live there are no windows and no timers, so an idle notch costs nothing.
+/// With nothing live there are no timers, and at most one empty window waiting for the pointer, so an
+/// idle notch costs nothing.
 @MainActor
 final class NotchController {
     static let shared = NotchController()
@@ -28,6 +29,16 @@ final class NotchController {
     private var recordingDisplay: CGDirectDisplayID?
     private var hoveredDisplay: CGDirectDisplayID?
     private var hoverTimer: DispatchWorkItem?
+    private var isDragging = false
+    private var dragDisplay: CGDirectDisplayID?
+    private var dragEnd: DispatchWorkItem?
+    private let warnings = NotchWarningMonitor()
+
+    /// Set by the app: which of the actions would do something now, and how to do them.
+    var availableActions: () -> [NotchAction] = { [] }
+    var perform: (NotchAction) -> Void = { _ in }
+    /// Puts what was dropped on the shelf.
+    var park: (NSPasteboard) -> Bool = { _ in false }
 
     private var panels: [CGDirectDisplayID: NotchPanel] = [:]
 
@@ -35,12 +46,24 @@ final class NotchController {
         self.notch = notch
         self.keepAwake = keepAwake
         subscriptions = []
+        warnings.onWarning = { [weak self] in
+            self?.show(.init(text: $0.text, symbolName: $0.symbolName, isWarning: true))
+        }
 
         // `@Published` announces a change before making it, hence the hop: everything here re-reads
         // the source rather than trusting the value it was handed.
         let main = DispatchQueue.main
         notch.$isActive.removeDuplicates().receive(on: main)
             .sink { [weak self] _ in self?.activeChanged() }.store(in: &subscriptions)
+        notch.$opensOnHover.removeDuplicates().dropFirst().receive(on: main)
+            .sink { [weak self] _ in self?.refresh() }.store(in: &subscriptions)
+        notch.$showsWarnings.removeDuplicates().receive(on: main)
+            .sink { [weak self] _ in self?.watchForTrouble() }.store(in: &subscriptions)
+        // Switching a feature on or off changes what pointing at the notch offers.
+        AppState.shared.objectWillChange.receive(on: main)
+            .map { [weak self] in self?.availableActions() ?? [] }
+            .removeDuplicates()
+            .sink { [weak self] _ in self?.refresh() }.store(in: &subscriptions)
         keepAwake.$isRunning.removeDuplicates().receive(on: main)
             .sink { [weak self] _ in self?.refresh() }.store(in: &subscriptions)
         keepAwake.$expiresAt.removeDuplicates().receive(on: main)
@@ -60,8 +83,12 @@ final class NotchController {
 
     /// Shows a short message. False when the notch is off, so the caller can show it another way.
     func show(_ text: String, symbolName: String) -> Bool {
+        show(NotchPriority.Message(text: text, symbolName: symbolName))
+    }
+
+    @discardableResult
+    private func show(_ new: NotchPriority.Message) -> Bool {
         guard notch?.isActive == true, let display = Self.displayUnderPointer() else { return false }
-        let new = NotchPriority.Message(text: text, symbolName: symbolName)
         message = new
         messageDisplay = display
 
@@ -87,6 +114,35 @@ final class NotchController {
         return NSScreen.screens.contains { $0.notchDisplayID == display && $0.notchGeometry.hasNotch }
     }
 
+    /// Something the shelf could hold is being dragged, somewhere on the Mac.
+    func dragBegan() {
+        dragEnd?.cancel()
+        dragEnd = nil
+        isDragging = true
+        refresh()
+    }
+
+    /// The mouse button is up. That is heard here before the notch is handed what was dropped, so it
+    /// waits: a window that is gone by then would lose it.
+    func dragEnded() {
+        guard isDragging else { return }
+        dragEnd?.cancel()
+        let end = DispatchWorkItem { [weak self] in
+            self?.isDragging = false
+            self?.dragDisplay = nil
+            self?.refresh()
+        }
+        dragEnd = end
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: end)
+    }
+
+    func choose(_ action: NotchAction) {
+        // Closed first, so it isn't still sliding away over the thing it opened.
+        endHover()
+        refresh()
+        perform(action)
+    }
+
     func turnOffKeepAwake() {
         guard let keepAwake else { return }
         AppState.shared.setEnabled(keepAwake, false)
@@ -110,7 +166,12 @@ final class NotchController {
         refresh()
     }
 
+    private func watchForTrouble() {
+        if notch?.isActive == true, notch?.showsWarnings == true { warnings.start() } else { warnings.stop() }
+    }
+
     private func activeChanged() {
+        watchForTrouble()
         RecordingHUDController.shared.placeControls()
         refresh()
     }
@@ -160,7 +221,19 @@ final class NotchController {
         recording?.hasControls = RecordingHUDController.shared.isShownInNotch
         return NotchPriority.Situation(
             recording: recording, keepAwake: keepAwakeSituation(),
-            message: display == messageDisplay ? message : nil, isHovered: display == hoveredDisplay)
+            message: display == messageDisplay ? message : nil, drag: drag(on: display),
+            actions: notch?.opensOnHover == true ? availableActions() : [],
+            isHovered: display == hoveredDisplay)
+    }
+
+    private func drag(on display: CGDirectDisplayID) -> NotchPriority.Drag? {
+        guard isDragging else { return nil }
+        return display == dragDisplay ? .overTheNotch : .elsewhere
+    }
+
+    private func dragMoved(over isOver: Bool, display: CGDirectDisplayID) {
+        if isOver { dragDisplay = display } else if dragDisplay == display { dragDisplay = nil }
+        refresh()
     }
 
     private func keepAwakeSituation() -> NotchPriority.KeepAwake? {
@@ -179,9 +252,11 @@ final class NotchController {
         }
         for screen in NSScreen.screens {
             guard let display = screen.notchDisplayID else { continue }
-            let situation = situation(on: display)
-            let presentation = NotchPriority.presentation(for: situation)
             let geometry = screen.notchGeometry
+            var situation = situation(on: display)
+            // A line a few points tall is no target for a drag. The shelf's screen edge still is.
+            if !geometry.hasNotch { situation.drag = nil }
+            let presentation = NotchPriority.presentation(for: situation)
 
             // With no line to aim at, a display without a notch has nothing to point to either, and
             // an invisible strip there would only swallow clicks.
@@ -191,13 +266,19 @@ final class NotchController {
                 panels.removeValue(forKey: display)?.close(animated: true)
                 continue
             }
-            let panel = panels[display] ?? NotchPanel(geometry: geometry) { [weak self] isInside in
-                self?.pointer(isInside: isInside, display: display)
-            }
+            let panel = panels[display] ?? NotchPanel(geometry: geometry, events: events(for: display))
             panels[display] = panel
             panel.show(presentation, overFullScreen: NotchPriority.appearsOverFullScreen(situation),
-                       respondsToHover: NotchPriority.respondsToHover(situation))
+                       respondsToHover: NotchPriority.respondsToHover(situation),
+                       acceptsDrops: situation.drag != nil)
         }
+    }
+
+    private func events(for display: CGDirectDisplayID) -> NotchPanel.Events {
+        NotchPanel.Events(
+            hover: { [weak self] in self?.pointer(isInside: $0, display: display) },
+            dragOver: { [weak self] in self?.dragMoved(over: $0, display: display) },
+            drop: { [weak self] in self?.park($0) ?? false })
     }
 
     private static func displayUnderPointer() -> CGDirectDisplayID? {

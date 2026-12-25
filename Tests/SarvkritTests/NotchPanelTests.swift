@@ -2,7 +2,7 @@ import AppKit
 import XCTest
 @testable import Sarvkrit
 
-/// The notch's window handling real clicks, sent to it the way macOS would.
+/// The notch's window handling real clicks and drops, sent to it the way macOS would.
 @MainActor
 final class NotchPanelTests: XCTestCase {
     private let geometry = NotchGeometry(
@@ -17,7 +17,7 @@ final class NotchPanelTests: XCTestCase {
         var stops = 0
         hud.onStop = { stops += 1 }
 
-        let panel = NotchPanel(geometry: geometry, onHover: { _ in })
+        let panel = NotchPanel(geometry: geometry, events: .init())
         panel.show(.init(line: .recording(isPaused: false), ledge: .recording), overFullScreen: true,
                    respondsToHover: true)
         defer { panel.orderOut(nil) }
@@ -30,11 +30,41 @@ final class NotchPanelTests: XCTestCase {
     }
 
     func testAMessageLetsTheClickThrough() {
-        let panel = NotchPanel(geometry: geometry, onHover: { _ in })
+        let panel = NotchPanel(geometry: geometry, events: .init())
         panel.show(.init(ledge: .message(.init(text: "Copied", symbolName: "doc"))), overFullScreen: true,
                    respondsToHover: false)
         defer { panel.orderOut(nil) }
         XCTAssertTrue(panel.ignoresMouseEvents)
+    }
+
+    func testItCatchesADropOnlyWhileSomethingIsBeingDragged() {
+        let panel = NotchPanel(geometry: geometry, events: .init())
+        defer { panel.orderOut(nil) }
+        panel.show(.init(line: .drop(isOver: false)), overFullScreen: true, respondsToHover: false,
+                   acceptsDrops: true)
+        XCTAssertFalse(panel.ignoresMouseEvents, "a window that ignores the mouse is not told about drags")
+        panel.show(.nothing, overFullScreen: false, respondsToHover: false, acceptsDrops: false)
+        XCTAssertTrue(panel.ignoresMouseEvents)
+    }
+
+    func testADropIsReportedAndHandedOver() throws {
+        let board = NSPasteboard(name: .init("notch-test-\(UUID().uuidString)"))
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        board.setString("Keep this", forType: .string)
+
+        var over: [Bool] = []
+        var dropped: String?
+        let view = NotchContentView(events: .init(
+            dragOver: { over.append($0) },
+            drop: { dropped = $0.string(forType: .string); return true }))
+        let drag = FakeDrag(board)
+        XCTAssertEqual(view.draggingEntered(drag), .copy)
+        view.draggingExited(drag)
+        XCTAssertEqual(over, [true, false])
+        XCTAssertTrue(view.performDragOperation(drag))
+        XCTAssertEqual(dropped, "Keep this")
+        XCTAssertTrue(view.registeredDraggedTypes.contains(.fileURL))
     }
 
     private func settle() { RunLoop.current.run(until: Date().addingTimeInterval(0.6)) }
@@ -49,4 +79,26 @@ final class NotchPanelTests: XCTestCase {
         }
         RunLoop.current.run(until: Date().addingTimeInterval(0.1))
     }
+}
+
+private final class FakeDrag: NSObject, NSDraggingInfo {
+    let draggingPasteboard: NSPasteboard
+    init(_ pasteboard: NSPasteboard) { draggingPasteboard = pasteboard }
+
+    var draggingDestinationWindow: NSWindow? { nil }
+    var draggingSourceOperationMask: NSDragOperation { .copy }
+    var draggingLocation: NSPoint { .zero }
+    var draggedImageLocation: NSPoint { .zero }
+    var draggedImage: NSImage? { nil }
+    var draggingSource: Any? { nil }
+    var draggingSequenceNumber: Int { 1 }
+    var draggingFormation: NSDraggingFormation = .none
+    var animatesToDestination = false
+    var numberOfValidItemsForDrop = 1
+    var springLoadingHighlight: NSSpringLoadingHighlight { .none }
+    func slideDraggedImage(to screenPoint: NSPoint) {}
+    func resetSpringLoading() {}
+    func enumerateDraggingItems(options: NSDraggingItemEnumerationOptions, for view: NSView?,
+                                classes: [AnyClass], searchOptions: [NSPasteboard.ReadingOptionKey: Any],
+                                using block: @escaping (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void) {}
 }

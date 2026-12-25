@@ -70,6 +70,20 @@ final class ShelfController: NSObject {
         panel.makeKeyAndOrderFront(nil)
     }
 
+    /// Puts a drop on the shelf, wherever it was let go. False when there was nothing usable in it.
+    @discardableResult
+    func park(_ pasteboard: NSPasteboard) -> Bool {
+        guard let store = feature?.store else { return false }
+        let items = ShelfDropReader.items(from: pasteboard, store: store,
+                                          sourceBundleID: FrontmostAppMonitor.shared.bundleID)
+        guard !items.isEmpty else { return false }
+        store.add(items)
+        ToastPresenter.shared.show(
+            items.count == 1 ? "Parked on the shelf" : "\(items.count) items parked",
+            symbolName: "tray.and.arrow.down.fill")
+        return true
+    }
+
     func hide() {
         panel?.orderOut(nil)
     }
