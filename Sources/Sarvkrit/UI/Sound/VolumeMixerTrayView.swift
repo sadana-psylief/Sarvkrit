@@ -48,7 +48,7 @@ struct VolumeMixerTrayView: View {
 
     private var empty: some View {
         Text("Nothing playing")
-            .font(.system(size: 11))
+            .font(.system(size: Theme.Typography.caption))
             .foregroundStyle(.tertiary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.Metrics.rowInset)
@@ -72,7 +72,7 @@ struct VolumeMixerTrayView: View {
             "Allow Sarvkrit to record system audio in System Settings to set app volumes.",
             systemImage: "exclamationmark.triangle.fill"
         )
-        .font(.system(size: 11))
+        .font(.system(size: Theme.Typography.caption))
         .foregroundStyle(.orange)
         .padding(.horizontal, Theme.Metrics.rowInset)
         .padding(.vertical, Theme.Space.sm)
@@ -153,7 +153,7 @@ struct VolumeMixerTrayView: View {
             }
         } label: {
             Image(systemName: level == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                .font(.system(size: 11))
+                .font(.system(size: Theme.Typography.caption))
                 .foregroundStyle(level == 0 ? AnyShapeStyle(Color.orange)
                                             : AnyShapeStyle(.secondary))
                 .frame(width: 18)

@@ -11,9 +11,9 @@ struct TextStyleSwatch: View {
 
     private var font: Font {
         switch preset.typeface {
-        case .standard, .custom: return .system(size: 13, weight: .bold)
-        case .rounded: return .system(size: 13, weight: .bold, design: .rounded)
-        case .monospaced: return .system(size: 13, weight: .semibold, design: .monospaced)
+        case .standard, .custom: return .system(size: Theme.Typography.title, weight: .bold)
+        case .rounded: return .system(size: Theme.Typography.title, weight: .bold, design: .rounded)
+        case .monospaced: return .system(size: Theme.Typography.title, weight: .semibold, design: .monospaced)
         }
     }
 

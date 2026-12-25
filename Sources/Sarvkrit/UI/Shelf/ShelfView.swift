@@ -54,23 +54,23 @@ struct ShelfView: View {
             // behind the row, so the two most obvious places to grab the window — its icon and its
             // name — would be the two that didn't move it.
             Image(systemName: "tray.full")
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: Theme.Typography.body, weight: .medium))
                 .foregroundStyle(Color.accentColor)
                 .allowsHitTesting(false)
             Text("Shelf")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: Theme.Typography.title, weight: .semibold))
                 .allowsHitTesting(false)
             Spacer()
             if !store.items.isEmpty {
                 Button("Clear") { store.clear() }
                     .buttonStyle(.plain)
-                    .font(.system(size: 11))
+                    .font(.system(size: Theme.Typography.caption))
                     .foregroundStyle(.secondary)
                     .clickableCursor()
             }
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: Theme.Typography.fine, weight: .semibold))
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
@@ -91,13 +91,13 @@ struct ShelfView: View {
         if store.items.isEmpty {
             VStack(spacing: Theme.Space.sm) {
                 Image(systemName: "arrow.down.to.line")
-                    .font(.system(size: 20, weight: .light))
+                    .font(.system(size: Theme.Typography.stat, weight: .light))
                     .foregroundStyle(.tertiary)
                 Text("Drop files, text or links here")
-                    .font(.system(size: 12))
+                    .font(.system(size: Theme.Typography.body))
                     .foregroundStyle(.secondary)
                 Text("Drag them back out when you know where they go.")
-                    .font(.system(size: 11))
+                    .font(.system(size: Theme.Typography.caption))
                     .foregroundStyle(.tertiary)
                     .multilineTextAlignment(.center)
             }
@@ -169,7 +169,7 @@ private struct ShelfTile: View {
                 if isHovering {
                     Button { store.remove(id: item.id) } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 13))
+                            .font(.system(size: Theme.Typography.title))
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(.white, .black.opacity(0.6))
                     }
@@ -181,7 +181,7 @@ private struct ShelfTile: View {
             }
 
             Text(item.displayText)
-                .font(.system(size: 10))
+                .font(.system(size: Theme.Typography.fine))
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .foregroundStyle(isResolvable ? .primary : .secondary)
@@ -209,7 +209,7 @@ private struct ShelfTile: View {
                 .padding(4)
         } else {
             Image(systemName: fallbackSymbol)
-                .font(.system(size: 20, weight: .light))
+                .font(.system(size: Theme.Typography.stat, weight: .light))
                 .foregroundStyle(.secondary)
         }
     }

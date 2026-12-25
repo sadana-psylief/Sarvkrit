@@ -61,7 +61,7 @@ struct ColourPickerDetailView: View {
                     .strokeBorder(Color.primary.opacity(0.18), lineWidth: 1))
                 .accessibilityHidden(true)
             Text(store.format.string(for: colour))
-                .font(.system(size: 12).monospaced())
+                .font(.system(size: Theme.Typography.body).monospaced())
                 .textSelection(.enabled)
             Spacer()
             Menu("Copy") {

@@ -41,7 +41,7 @@ struct SnippetEditorView: View {
                         ForEach(SnippetPattern.documentedTokens, id: \.token) { token, description in
                             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
                                 Text(token)
-                                    .font(.system(size: 11, design: .monospaced))
+                                    .font(.system(size: Theme.Typography.caption, design: .monospaced))
                                 Text(description)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)

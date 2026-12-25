@@ -25,10 +25,10 @@ struct SettingsRow<Trailing: View>: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: Theme.Typography.title, weight: .medium))
                     .foregroundStyle(.primary)
                 Text(caption)
-                    .font(.system(size: 11))
+                    .font(.system(size: Theme.Typography.caption))
                     .foregroundStyle(captionColor)
                     .lineLimit(1)
             }
@@ -58,12 +58,12 @@ struct MenuActionRow: View {
         Button(action: action) {
             HStack(spacing: Theme.Space.sm) {
                 Text(title)
-                    .font(.system(size: 13))
+                    .font(.system(size: Theme.Typography.title))
                     .foregroundStyle(.primary)
                 Spacer(minLength: Theme.Space.sm)
                 if let shortcut {
                     Text(shortcut)
-                        .font(.system(size: 12))
+                        .font(.system(size: Theme.Typography.body))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -71,7 +71,7 @@ struct MenuActionRow: View {
             .frame(height: Theme.Metrics.menuRowHeight)
             .frame(maxWidth: .infinity)
             .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                     .fill(isHovering ? AnyShapeStyle(.selection) : AnyShapeStyle(.clear))
             )
             .contentShape(Rectangle())

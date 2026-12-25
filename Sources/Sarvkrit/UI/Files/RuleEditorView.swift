@@ -277,7 +277,7 @@ private struct ActionEditor: View {
     var body: some View {
         HStack(spacing: Theme.Space.sm) {
             Text(action.title)
-                .font(.system(size: 12))
+                .font(.system(size: Theme.Typography.body))
                 .frame(width: 150, alignment: .leading)
 
             parameterEditor

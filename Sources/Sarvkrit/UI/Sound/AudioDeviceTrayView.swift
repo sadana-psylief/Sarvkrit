@@ -49,12 +49,12 @@ struct AudioDeviceTrayView: View {
         } label: {
             HStack(spacing: Theme.Space.sm) {
                 Image(systemName: "checkmark")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: Theme.Typography.fine, weight: .semibold))
                     .foregroundStyle(Color.accentColor)
                     .opacity(isCurrent ? 1 : 0)
                     .frame(width: 12)
                 Text(device.name)
-                    .font(.system(size: 12, weight: isCurrent ? .medium : .regular))
+                    .font(.system(size: Theme.Typography.body, weight: isCurrent ? .medium : .regular))
                     .lineLimit(1)
                 Spacer(minLength: Theme.Space.xs)
                 if feature.preferredUID(for: kind) == device.uid {

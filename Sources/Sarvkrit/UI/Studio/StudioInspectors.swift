@@ -64,13 +64,13 @@ struct CanvasInspector: View {
                 Button {
                     model.edit { $0.background.fill = .builtIn(id: entry.id) }
                 } label: {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                         .fill(LinearGradient(colors: entry.mesh.colours.prefix(3).map {
                             Color(nsColor: NSColor(cgColor: $0.cgColor) ?? .gray)
                         }, startPoint: .topLeading, endPoint: .bottomTrailing))
                         .aspectRatio(1, contentMode: .fit)
                         .overlay {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                                 .strokeBorder(isSelected(entry.id)
                                               ? Color.accentColor : .clear, lineWidth: 2)
                         }

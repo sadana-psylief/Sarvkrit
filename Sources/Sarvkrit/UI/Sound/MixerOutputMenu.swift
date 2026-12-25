@@ -37,7 +37,7 @@ struct MixerOutputMenu: View {
         } label: {
             if compact {
                 Image(systemName: route == nil ? "hifispeaker" : "hifispeaker.fill")
-                    .font(.system(size: 11))
+                    .font(.system(size: Theme.Typography.caption))
                     .foregroundStyle(route == nil ? AnyShapeStyle(.secondary)
                                                   : AnyShapeStyle(Color.accentColor))
                     .frame(width: 18)

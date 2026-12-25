@@ -63,7 +63,7 @@ struct PinnedShotView: View {
             // The slider had no icon and no label, so a bare 64pt track in a capsule was left to
             // explain itself. The symbol is what says "this is how see-through it is".
             Image(systemName: "circle.lefthalf.filled")
-                .font(.system(size: 10, weight: .medium))
+                .font(.system(size: Theme.Typography.fine, weight: .medium))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             Slider(value: Binding(get: { opacity }, set: onOpacityChange),
@@ -80,7 +80,7 @@ struct PinnedShotView: View {
     private func chip(_ symbol: String, _ label: String,
                       _ perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
-            Image(systemName: symbol).font(.system(size: 11, weight: .medium))
+            Image(systemName: symbol).font(.system(size: Theme.Typography.caption, weight: .medium))
         }
         .buttonStyle(.plain)
         .clickableCursor()

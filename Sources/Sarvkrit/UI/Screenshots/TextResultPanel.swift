@@ -104,7 +104,7 @@ struct TextResultView: View {
             // Selectable, so a part of it can be taken without recognising the region again.
             ScrollView {
                 Text(text)
-                    .font(.system(size: 12, design: isBarcode ? .monospaced : .default))
+                    .font(.system(size: Theme.Typography.body, design: isBarcode ? .monospaced : .default))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(Theme.Space.sm)

@@ -81,10 +81,10 @@ private struct ToastView: View {
     var body: some View {
         HStack(spacing: Theme.Space.sm) {
             Image(systemName: symbolName)
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: Theme.Typography.title, weight: .medium))
                 .foregroundStyle(Color.accentColor)
             Text(message)
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: Theme.Typography.title, weight: .medium))
                 .fixedSize()
         }
         .padding(.horizontal, Theme.Space.lg)

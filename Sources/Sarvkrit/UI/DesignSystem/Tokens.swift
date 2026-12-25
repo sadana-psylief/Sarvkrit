@@ -7,6 +7,9 @@ import SwiftUI
 /// `Toggle`, `Form`, `NavigationSplitView` and semantic colors are what make dark mode,
 /// Increase Contrast, Reduce Transparency and VoiceOver work without a line of extra code.
 /// These tokens cover only the spacing and shape choices that stock controls don't make for us.
+///
+/// `DesignTokenUsageTests` holds the line: a view that writes a font size or corner radius as a
+/// number fails it. The few that still do are counted there, and that count may only go down.
 enum Theme {
     enum Space {
         static let xs: CGFloat = 4
@@ -33,13 +36,16 @@ enum Theme {
 
     /// The type scale.
     ///
-    /// These are not new sizes — they are the seven the app had already settled on across some
+    /// These are not new sizes — they are the sizes the app had already settled on across some
     /// fifty call sites, given names so a panel row and a settings row agree by construction
     /// rather than by coincidence. Weights stay at the call site: the same size is regular in a
     /// caption and semibold in a header, and folding that in would need a token per pairing.
     enum Typography {
         /// Tracked uppercase section labels — `SectionHeader`.
         static let section: CGFloat = 10
+        /// Small print and the tiny glyphs beside it. The same size as `section` and named apart from
+        /// it, because one labels a group and the other is only small.
+        static let fine: CGFloat = 10
         /// Secondary text under a title, and anything tertiary.
         static let caption: CGFloat = 11
         /// The default for a row's own text.

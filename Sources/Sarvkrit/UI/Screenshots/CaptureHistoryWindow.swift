@@ -155,7 +155,7 @@ struct CaptureHistoryShelf: View {
                 .font(.system(size: 34, weight: .light))
                 .foregroundStyle(.white.opacity(0.3))
             Text(store.items.isEmpty ? "Nothing captured yet" : "Nothing of that kind")
-                .font(.system(size: 13))
+                .font(.system(size: Theme.Typography.title))
                 .foregroundStyle(.white.opacity(0.6))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -222,7 +222,7 @@ private struct ShelfTile: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             } else {
                 Text("\(item.dimensionText)  ·  \(CaptureHistoryGrouping.relativeTime(for: item.createdAt))")
-                    .font(.system(size: 11).monospacedDigit())
+                    .font(.system(size: Theme.Typography.caption).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.55))
             }
         }
@@ -235,7 +235,7 @@ private struct ShelfTile: View {
         Button(action: perform) {
             Label(title, systemImage: symbol)
                 .labelStyle(.titleAndIcon)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: Theme.Typography.body, weight: .semibold))
                 .foregroundStyle(prominent ? Color.white : Color.white.opacity(0.9))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
