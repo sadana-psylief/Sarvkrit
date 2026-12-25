@@ -45,7 +45,7 @@ struct RecordingsList: View {
         HStack(spacing: Theme.Space.md) {
             Image(systemName: entry.needsRecovery
                   ? "exclamationmark.triangle" : "film")
-                .foregroundStyle(entry.needsRecovery ? .orange : .secondary)
+                .foregroundStyle(entry.needsRecovery ? Theme.Palette.alert : Theme.Palette.inkQuiet)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.name)

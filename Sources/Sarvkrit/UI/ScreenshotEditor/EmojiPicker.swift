@@ -65,7 +65,7 @@ struct EmojiPicker: View {
                         Text(value)
                             .font(.system(size: 19))
                             .frame(width: 30, height: 28)
-                            .background(model.emoji == value ? Color.accentColor.opacity(0.28)
+                            .background(model.emoji == value ? Theme.Palette.live.opacity(0.28)
                                                              : .clear,
                                         in: RoundedRectangle(cornerRadius: Theme.Radius.control,
                                                              style: .continuous))

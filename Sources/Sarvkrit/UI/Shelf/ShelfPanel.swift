@@ -45,8 +45,7 @@ final class ShelfController: NSObject {
 
         // Rebuilt every time, for the reason the clipboard picker records: a hidden window's
         // SwiftUI content doesn't reliably re-evaluate, so a panel built once showed a stale shelf.
-        panel.contentView = NSHostingView(
-            rootView: ShelfView(store: feature.store, feature: feature) { [weak self] in
+        panel.host(ShelfView(store: feature.store, feature: feature) { [weak self] in
                 self?.hide()
             }
         )

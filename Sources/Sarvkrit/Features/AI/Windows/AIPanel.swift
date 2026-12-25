@@ -33,9 +33,7 @@ final class AIPanel: FloatingPanel {
 
     /// Shows `view` near the top of the screen the pointer is on, and gives it the keyboard.
     func present<Content: View>(_ view: Content) {
-        let hosting = NSHostingView(rootView: view)
-        hosting.frame = NSRect(origin: .zero, size: frame.size)
-        contentView = hosting
+        host(view)
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         if let visible = screen?.visibleFrame {
             setFrameOrigin(NSPoint(x: visible.midX - frame.width / 2,
@@ -54,8 +52,7 @@ struct AIPanelCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) { content }
             .padding(14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.separator))
+            .paperPanel()
     }
 }
 

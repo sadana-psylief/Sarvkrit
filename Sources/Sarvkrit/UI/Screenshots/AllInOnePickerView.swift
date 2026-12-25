@@ -103,7 +103,7 @@ struct AllInOnePickerView: View {
                 Image(systemName: mode.symbolName)
                     .font(.system(size: CaptureChrome.Metrics.iconSize, weight: .regular))
                     .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(CaptureChrome.Colours.icon)
+                    .foregroundStyle(isSelected ? CaptureChrome.Colours.iconSelected : CaptureChrome.Colours.icon)
                     .frame(height: CaptureChrome.Metrics.iconSize + 4)
                 Text(mode.title)
                     .font(CaptureChrome.Text.label)
@@ -140,7 +140,8 @@ struct AllInOnePickerView: View {
                 Image(systemName: timerSeconds == 0 ? "timer" : "timer.circle.fill")
                     .font(.system(size: CaptureChrome.Metrics.iconSize, weight: .regular))
                     .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(CaptureChrome.Colours.icon)
+                    .foregroundStyle(timerSeconds > 0 ? CaptureChrome.Colours.iconSelected
+                                     : CaptureChrome.Colours.icon)
                     .frame(height: CaptureChrome.Metrics.iconSize + 4)
                 Text(timerSeconds == 0 ? "Timer" : "\(timerSeconds)s")
                     .font(CaptureChrome.Text.label)
@@ -186,10 +187,10 @@ struct AllInOnePickerView: View {
                     Button(action: primary.action) {
                         Text(primary.title)
                             .font(CaptureChrome.Text.label.weight(.semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.Palette.onLive)
                             .frame(height: 28)
                             .padding(.horizontal, 14)
-                            .background(Color.accentColor, in: Capsule())
+                            .background(Theme.Palette.live, in: Capsule())
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -256,7 +257,7 @@ struct AllInOnePickerView: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .strokeBorder(focusedField == focus
-                                  ? Color.accentColor.opacity(0.9)
+                                  ? Theme.Palette.live.opacity(0.9)
                                   : Color.white.opacity(0.08),
                                   lineWidth: focusedField == focus ? 2 : 1))
             .focused($focusedField, equals: focus)

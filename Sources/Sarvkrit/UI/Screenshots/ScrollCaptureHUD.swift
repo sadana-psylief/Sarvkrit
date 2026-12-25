@@ -30,10 +30,15 @@ struct ScrollCaptureHUDView: View {
     }
 
     var body: some View {
+        CaptureChrome.Bar(castsShadow: false) { row }
+            .background(WindowDragHandle())
+    }
+
+    private var row: some View {
         HStack(spacing: Theme.Space.md) {
             Image(systemName: model.missedAFrame ? "exclamationmark.triangle" : "arrow.down.doc")
                 .font(.system(size: 18))
-                .foregroundStyle(model.missedAFrame ? .orange : .secondary)
+                .foregroundStyle(model.missedAFrame ? Theme.Palette.alert : Theme.Palette.inkQuiet)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Scroll to capture")
                     .font(.subheadline.weight(.semibold))
@@ -47,11 +52,7 @@ struct ScrollCaptureHUDView: View {
             Button("Cancel", role: .cancel, action: onCancel).keyboardShortcut(.cancelAction)
         }
         .padding(Theme.Space.md)
+        .foregroundStyle(Theme.Palette.ink)
         .frame(width: 400)
-        .background(.regularMaterial,
-                    in: RoundedRectangle(cornerRadius: Theme.Radius.module, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.module, style: .continuous)
-            .strokeBorder(Color(nsColor: .separatorColor).opacity(0.5), lineWidth: 0.5))
-        .background(WindowDragHandle())
     }
 }

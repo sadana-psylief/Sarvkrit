@@ -45,7 +45,7 @@ final class CaptureHistoryWindowController: NSObject {
             style: .init(level: NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1),
                          acceptsKey: true, clickThrough: false,
                          joinsAllSpaces: true, hasShadow: false))
-        panel.contentView = NSHostingView(rootView: CaptureHistoryShelf(
+        panel.host(CaptureHistoryShelf(
             store: store,
             onOpen: { [weak self] in self?.openEditor?($0); self?.dismiss() },
             onPin: { [weak self] in self?.pinToScreen?($0); self?.dismiss() },
@@ -103,6 +103,7 @@ struct CaptureHistoryShelf: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CaptureChrome.Colours.surface)
         .background(VisualEffectBackground())
+        .environment(\.colorScheme, .dark)
         .overlay(alignment: .top) {
             Rectangle().fill(Color.white.opacity(0.10)).frame(height: 1)
         }
@@ -120,11 +121,11 @@ struct CaptureHistoryShelf: View {
     private func capsule(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(isOn ? Color.white : Color.white.opacity(0.85))
+                .font(.system(size: Theme.Typography.title, weight: .semibold))
+                .foregroundStyle(isOn ? Theme.Palette.onLive : Color.white.opacity(0.85))
                 .padding(.horizontal, 18)
                 .padding(.vertical, 8)
-                .background(isOn ? Color.accentColor : Color.white.opacity(0.14), in: Capsule())
+                .background(isOn ? Theme.Palette.live : Color.white.opacity(0.14), in: Capsule())
         }
         .buttonStyle(.plain)
         .clickableCursor()
@@ -190,10 +191,10 @@ private struct ShelfTile: View {
                 }
             }
             .frame(height: height)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sheet, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(isSelected ? Color.accentColor
+                RoundedRectangle(cornerRadius: Theme.Radius.sheet, style: .continuous)
+                    .strokeBorder(isSelected ? Theme.Palette.live
                                              : Color.white.opacity(isHovering ? 0.4 : 0.15),
                                   lineWidth: isSelected ? 3 : 1))
             .shadow(color: .black.opacity(0.4), radius: 12, y: 4)
@@ -236,10 +237,10 @@ private struct ShelfTile: View {
             Label(title, systemImage: symbol)
                 .labelStyle(.titleAndIcon)
                 .font(.system(size: Theme.Typography.body, weight: .semibold))
-                .foregroundStyle(prominent ? Color.white : Color.white.opacity(0.9))
+                .foregroundStyle(prominent ? Theme.Palette.onLive : Color.white.opacity(0.9))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(prominent ? Color.accentColor : Color.white.opacity(0.16),
+                .background(prominent ? Theme.Palette.live : Color.white.opacity(0.16),
                             in: Capsule())
         }
         .buttonStyle(.plain)

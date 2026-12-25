@@ -49,7 +49,7 @@ struct ScreenshotEditorView: View {
             bottomBar
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Theme.Palette.paper)
     }
 
     /// An older build must say what it is carrying rather than appear to have lost it.
@@ -142,7 +142,7 @@ struct ScreenshotEditorView: View {
         .padding(.vertical, 8)
         // Explicit, because a hosting view is transparent by default and the bar came out black
         // in a light window.
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Theme.Palette.paper)
     }
 
     /// The background tool, shown as what it makes.
@@ -168,9 +168,9 @@ struct ScreenshotEditorView: View {
             }
             .frame(height: 34)
             .padding(.horizontal, 7)
-            .background(showsBackgroundInspector ? Color.accentColor : .clear,
+            .background(showsBackgroundInspector ? Theme.Palette.live : .clear,
                         in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .foregroundStyle(showsBackgroundInspector ? Color.white
+            .foregroundStyle(showsBackgroundInspector ? Theme.Palette.onLive
                                                       : Color(nsColor: .labelColor))
         }
         .buttonStyle(.plain)
@@ -237,9 +237,9 @@ struct ScreenshotEditorView: View {
             .frame(minWidth: 46)
             .frame(height: 34)
             .padding(.horizontal, 5)
-            .background(isActive ? Color.accentColor : .clear,
+            .background(isActive ? Theme.Palette.live : .clear,
                         in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .foregroundStyle(isActive ? Color.white : Color(nsColor: .labelColor))
+            .foregroundStyle(isActive ? Theme.Palette.onLive : Theme.Palette.ink)
         }
         .buttonStyle(.plain)
         .clickableCursor()
@@ -261,7 +261,7 @@ struct ScreenshotEditorView: View {
                 } label: {
                     ArrowStyleSwatch(head: head, isActive: model.arrowHead == head)
                         .frame(width: 30, height: 20)
-                        .background(model.arrowHead == head ? Color.accentColor : .clear,
+                        .background(model.arrowHead == head ? Theme.Palette.live : .clear,
                                     in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -343,7 +343,7 @@ struct ScreenshotEditorView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, Theme.Space.md)
         .padding(.vertical, 7)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Theme.Palette.paper)
     }
 
     private var zoomLabel: String {

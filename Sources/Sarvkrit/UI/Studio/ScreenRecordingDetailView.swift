@@ -60,7 +60,7 @@ struct ScreenRecordingDetailView: View {
                         Text(action.defaultShortcut.displayString)
                             .font(.system(size: Theme.Typography.body, design: .rounded))
                             .foregroundStyle(feature.failedRegistrations.contains(action)
-                                             ? Color.orange : .secondary)
+                                             ? Theme.Palette.alert : .secondary)
                     }
                 }
                 if !feature.failedRegistrations.isEmpty {

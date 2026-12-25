@@ -50,7 +50,7 @@ final class WindowPickerListController {
             style: .init(level: NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) + 1),
                          acceptsKey: true, clickThrough: false,
                          joinsAllSpaces: true, hasShadow: true))
-        panel.contentView = NSHostingView(rootView: content)
+        panel.host(content)
         self.panel = panel
         panel.makeKeyAndOrderFront(nil)
     }
@@ -87,7 +87,7 @@ struct WindowPickerListView: View {
             }
         }
         .frame(width: 560, height: 460)
-        .background(.regularMaterial)
+        .paperPanel()
         .onAppear { searchFocused = true }
     }
 
@@ -97,7 +97,7 @@ struct WindowPickerListView: View {
                 .foregroundStyle(.secondary)
             TextField("Search windows", text: $query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 14))
+                .font(.system(size: Theme.Typography.title))
                 .focused($searchFocused)
                 // Typing narrows the list, so the selection has to come back inside it — leaving
                 // it where it was would capture a window that is no longer on screen.
@@ -195,7 +195,7 @@ struct WindowPickerListView: View {
         }
         .padding(.horizontal, Theme.Space.sm)
         .padding(.vertical, 6)
-        .background(isSelected ? Color.accentColor.opacity(0.22) : .clear,
+        .background(isSelected ? Theme.Palette.live.opacity(0.22) : .clear,
                     in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
         .contentShape(Rectangle())
     }
@@ -216,7 +216,7 @@ struct WindowPickerListView: View {
             }
         }
         .frame(width: box.width, height: box.height)
-        .background(Color.black.opacity(0.18),
+        .background(Theme.Palette.hairline,
                     in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
     }
 }

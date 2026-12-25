@@ -123,7 +123,7 @@ struct AIQuickQuestionView: View {
             Divider()
 
             if let error = model.error {
-                Text(error).foregroundStyle(.orange)
+                Text(error).foregroundStyle(Theme.Palette.alert)
             } else if let answer = model.answer {
                 AIAnswerView(text: answer)
             } else {

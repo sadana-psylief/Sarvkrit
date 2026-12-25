@@ -67,7 +67,7 @@ final class QuickAccessController: NSObject {
                          hasShadow: false))
 
         let entry = Entry(panel: panel, itemID: item.id)
-        panel.contentView = NSHostingView(rootView: QuickAccessView(
+        panel.host(QuickAccessView(
             image: image,
             fileURL: store.url(for: item),
             dimensions: item.dimensionText,

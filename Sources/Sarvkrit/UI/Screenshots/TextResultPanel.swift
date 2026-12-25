@@ -36,7 +36,7 @@ final class TextResultController {
             // Key, because Escape closes it and the text is selectable.
             style: .init(level: .modalPanel, acceptsKey: true, clickThrough: false,
                          joinsAllSpaces: true, hasShadow: true))
-        panel.contentView = NSHostingView(rootView: content)
+        panel.host(content)
         self.panel = panel
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
@@ -110,10 +110,8 @@ struct TextResultView: View {
                     .padding(Theme.Space.sm)
             }
             .frame(maxHeight: 260)
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.6),
+            .background(Theme.Palette.hairline.opacity(0.35),
                         in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 0.5))
 
             HStack(spacing: Theme.Space.sm) {
                 if let link {
@@ -131,8 +129,8 @@ struct TextResultView: View {
         }
         .padding(Theme.Space.lg)
         .frame(width: 460)
-        .background(.regularMaterial)
         .background(WindowDragHandle())
+        .paperPanel()
     }
 
     private var summary: String {

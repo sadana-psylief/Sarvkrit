@@ -16,15 +16,7 @@ struct ShelfView: View {
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.regularMaterial)
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .strokeBorder(
-                    isTargeted ? Color.accentColor : Color(nsColor: .separatorColor),
-                    lineWidth: isTargeted ? 2 : 0.5
-                )
-        )
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+        .paperPanel(isHighlighted: isTargeted)
         .standardMotion(value: isTargeted)
         // Drag in. Registering the broad set and letting `ShelfDropReader` decide keeps the
         // files-before-text ordering in one tested place.
@@ -44,7 +36,7 @@ struct ShelfView: View {
             // name — would be the two that didn't move it.
             Image(systemName: "tray.full")
                 .font(.system(size: Theme.Typography.body, weight: .medium))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Theme.Palette.inkQuiet)
                 .allowsHitTesting(false)
             Text("Shelf")
                 .font(.system(size: Theme.Typography.title, weight: .semibold))
@@ -176,8 +168,8 @@ private struct ShelfTile: View {
                 .foregroundStyle(isResolvable ? .primary : .secondary)
 
             Text(subtitle)
-                .font(.system(size: 9))
-                .foregroundStyle(isResolvable ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Color.orange))
+                .font(.system(size: Theme.Typography.fine))
+                .foregroundStyle(isResolvable ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Theme.Palette.alert))
                 .lineLimit(1)
         }
         .frame(width: ShelfLayout.tile)

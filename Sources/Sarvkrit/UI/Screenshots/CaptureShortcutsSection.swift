@@ -21,7 +21,7 @@ struct CaptureShortcutsSection: View {
                             // does nothing — which is the actual failure when another app or the
                             // system already owns the combination.
                             Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(Theme.Palette.alert)
                                 .help("Another app already has this combination")
                                 .accessibilityLabel("Not registered")
                         }

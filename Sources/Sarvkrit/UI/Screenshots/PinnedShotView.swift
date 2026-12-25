@@ -45,7 +45,7 @@ struct PinnedShotView: View {
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
             .strokeBorder(isLocked
-                          ? Color.accentColor.opacity(0.8)
+                          ? Theme.Palette.live.opacity(0.8)
                           : Color(nsColor: .separatorColor).opacity(0.6),
                           lineWidth: isLocked ? 2 : 0.5))
         .onHover { isHovering = $0 }
@@ -74,7 +74,9 @@ struct PinnedShotView: View {
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 4)
-        .background(.regularMaterial, in: Capsule())
+        .foregroundStyle(Theme.Palette.ink)
+        .background(CaptureChrome.Colours.surface, in: Capsule())
+        .environment(\.colorScheme, .dark)
     }
 
     private func chip(_ symbol: String, _ label: String,
