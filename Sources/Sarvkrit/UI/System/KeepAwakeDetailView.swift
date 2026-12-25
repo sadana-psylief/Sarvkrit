@@ -70,7 +70,7 @@ struct KeepAwakeDetailView: View {
         .formStyle(.grouped)
         .navigationTitle("Keep Awake")
         .onAppear { feature.reconcile() }
-        // Guarded, the way MenuBarLabel already guards its own tick: `now` exists only to drive
+        // Guarded, the way MenuBarController already guards its own tick: `now` exists only to drive
         // the countdown, and writing it unconditionally re-rendered the whole Form once a second
         // even with nothing counting down.
         .onReceive(tick) { instant in

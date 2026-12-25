@@ -32,6 +32,8 @@ enum Theme {
         /// Anything fully rounded: status pills, meter bars. Large rather than computed, because
         /// `RoundedRectangle` clamps to half the smaller side and a capsule is what that gives.
         static let pill: CGFloat = 999
+        /// A floating window of our own.
+        static let sheet: CGFloat = 20
         /// The lower corners of the notch, and of the line around it.
         static let rim: CGFloat = 11
     }
@@ -136,8 +138,8 @@ enum Theme {
     /// that animates for its own sake feels slow.
     enum Motion {
         /// The same curve as a scalar, for the one place motion is not a SwiftUI animation:
-        /// `MenuBarWindowAnchor` animates an `NSWindow` frame through `NSAnimationContext`, which
-        /// takes a duration and a `CAMediaTimingFunction`. `standard` is derived from it so the
+        /// `MenuBarController` animates an `NSWindow` frame through `NSAnimationContext`, which takes a
+        /// duration and a `CAMediaTimingFunction`. `standard` is derived from it so the
         /// AppKit and SwiftUI halves of "one curve for the whole app" cannot drift apart.
         static let standardDuration: TimeInterval = 0.15
 

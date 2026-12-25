@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         wireScreenshots()
         wireRecording()
         wireNotch()
+        startMenuBar()
         wirePinToScreen()
         // Installed unconditionally, before anything can put a window on screen. This is the one
         // shortcut that must never be missing when it is needed.
@@ -362,6 +363,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         controller.park = { ShelfController.shared.park($0) }
         controller.start(notch: notch, keepAwake: keepAwake)
+    }
+
+    private func startMenuBar() {
+        let app = AppState.shared
+        guard let keepAwake = app.features.compactMap({ $0 as? KeepAwakeFeature }).first else { return }
+        MenuBarController.shared.start(app: app) {
+            AnyView(MenuBarView(keepAwakeFeature: keepAwake).environmentObject(app))
+        }
     }
 
     /// Fullscreen capture, wired the same way — the feature knows nothing about toasts or windows.

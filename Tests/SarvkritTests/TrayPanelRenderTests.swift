@@ -41,7 +41,7 @@ final class TrayPanelRenderTests: XCTestCase {
         )
         // Height comes from the content, never from the caller. Imposing one reproduced nothing
         // the user would ever see: the real panel is sized to its content by
-        // `MenuBarWindowAnchor`, and a fixed frame instead let a tall panel draw straight over the
+        // `MenuBarController`, and a fixed frame instead let a tall panel draw straight over the
         // menu rows beneath it — an overlap that exists only in a bitmap nobody resized.
         let size = CGSize(width: Theme.Size.dropdownWidth,
                           height: max(1, host.fittingSize.height))

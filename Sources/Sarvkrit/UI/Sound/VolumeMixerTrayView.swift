@@ -31,7 +31,7 @@ struct VolumeMixerTrayView: View {
                 }
                 // Grows with the app count. It used to be capped at 132pt because a panel whose
                 // content changed height while open drifted away from the menu bar — and this list
-                // changes on its own every couple of seconds. `MenuBarWindowAnchor` holds the
+                // changes on its own every couple of seconds. `MenuBarController` holds the
                 // panel's top edge now, so the cap was buying nothing. The `ScrollView` stays: it
                 // costs nothing and is the only thing standing between an implausible number of
                 // apps playing at once and a panel taller than the screen.

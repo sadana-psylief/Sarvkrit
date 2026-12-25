@@ -7,7 +7,7 @@ import os
 /// How often the monitor samples.
 ///
 /// Two seconds by default, matching the only comparable poller in the app (`VolumeMixerFeature`).
-/// This project argues against fast timers repeatedly and in writing — `MenuBarLabel` re-reads
+/// This project argues against fast timers repeatedly and in writing — `MenuBarController` re-reads
 /// twice a minute because "a per-second timer in the menu bar is exactly the idle cost this app has
 /// spent effort removing" — so the fast option exists but is not what anyone gets by default.
 enum MonitorInterval: String, CaseIterable, Identifiable, Codable {
