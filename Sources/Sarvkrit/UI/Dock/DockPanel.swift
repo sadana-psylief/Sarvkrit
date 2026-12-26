@@ -14,11 +14,12 @@ final class DockPanel: NSPanel {
 final class DockController: NSObject {
     static let shared = DockController()
 
-    private var panel: DockPanel?
+    private(set) var panel: DockPanel?
     private var library: NSPanel?
     private var feature: DockFeature?
     private var isNotchOn: () -> Bool = { false }
     private var landing: DispatchWorkItem?
+    private var isLine = false
 
     func configure(feature: DockFeature, isNotchOn: @escaping () -> Bool) {
         self.feature = feature
@@ -78,8 +79,16 @@ final class DockController: NSObject {
                                        notchRoom: isNotchOn() && screen.safeAreaInsets.top > 0 ? NotchLedge.oneRow : 0)
         let frame = CGRect(origin: origin, size: size)
         landing?.cancel()
-        if animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            let duration = collapsed ? Theme.Motion.rimCloseDuration : Theme.Motion.panelResizeDuration
+        let wasLine = isLine
+        isLine = collapsed
+        if collapsed != wasLine, animated {
+            // The bar moves inside the window, which has to be big enough for it the whole way.
+            guard collapsed else { return panel.setFrame(frame, display: true) }
+            let landing = DispatchWorkItem { [weak panel] in panel?.setFrame(frame, display: true) }
+            self.landing = landing
+            DispatchQueue.main.asyncAfter(deadline: .now() + Theme.Motion.windowShrinkDelay, execute: landing)
+        } else if animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let duration = Theme.Motion.panelResizeDuration
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = duration
                 panel.animator().setFrame(frame, display: true)

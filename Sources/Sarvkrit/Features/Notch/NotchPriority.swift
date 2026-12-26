@@ -71,10 +71,10 @@ enum NotchPriority {
             return min(1, max(0, endsAt.timeIntervalSince(now) / total))
         }
 
-        /// How often the line needs redrawing to look continuous: once for each half point it moves,
-        /// and never more than once a second.
+        /// How often the line needs redrawing to look continuous: once for each half point it moves.
+        /// Every few seconds for the times Keep Awake offers, and never more often than is worth drawing.
         func tick(along length: Double) -> TimeInterval {
-            max(1, total / max(1, length * 2))
+            max(1 / 60, total / max(1, length * 2))
         }
     }
 
@@ -109,6 +109,20 @@ enum NotchPriority {
         case drop
         case message(Message)
         case level(Level)
+
+        /// What sort of row it is, whatever it says. Two messages count as different rows.
+        enum Kind: Hashable { case recording, keepAwake, actions, drop, level, message(String) }
+
+        var kind: Kind {
+            switch self {
+            case .recording: return .recording
+            case .keepAwake: return .keepAwake
+            case .actions: return .actions
+            case .drop: return .drop
+            case .level: return .level
+            case .message(let message): return .message(message.text)
+            }
+        }
 
         /// Some are only for reading, so clicks go through them to the window underneath.
         var takesClicks: Bool {
