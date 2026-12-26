@@ -37,6 +37,9 @@ final class KeepAwakeFeature: Feature, ObservableObject {
     private let defaults: UserDefaults
     private let assertion = SleepAssertion()
     private var timer: Timer?
+    /// Set from `activate()` until the lid-closed option is applied, so that switching off and on
+    /// quickly asks for one password, not two.
+    private var lidClosedIsWaiting = false
 
     private static let keepDisplayKey = "keepAwake.keepDisplayOn"
     /// Internal, not private, so the turn-off tests can arrange state through the same keys the
@@ -107,7 +110,7 @@ final class KeepAwakeFeature: Feature, ObservableObject {
         isRunning = true
         assertion.acquire(keepDisplayOn: keepDisplayOn)
         restartTimer()
-        applyLidClosed()
+        applyLidClosedSoon()
     }
 
     func deactivate() {
@@ -152,7 +155,25 @@ final class KeepAwakeFeature: Feature, ObservableObject {
 
     // MARK: - The system flag
 
+    /// Applies the lid-closed option once whoever called `activate()` has finished.
+    ///
+    /// At launch that caller is SwiftUI, part-way through building the app's first scene. The
+    /// password dialog runs the main run loop, so asking from there lets SwiftUI re-enter an
+    /// update it hasn't finished, and it aborts the app.
+    ///
+    /// `RunLoop.perform`, not `DispatchQueue.main.async`: the dialog would then be inside a
+    /// main-queue block, and nothing else sent to the main queue would run until it was answered.
+    private func applyLidClosedSoon() {
+        guard lidClosed else { reconcile(); return }
+        lidClosedIsWaiting = true
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in
+            guard let self, self.lidClosedIsWaiting else { return }
+            self.applyLidClosed()
+        }
+    }
+
     private func applyLidClosed() {
+        lidClosedIsWaiting = false
         guard isRunning, lidClosed else {
             reconcile()
             return

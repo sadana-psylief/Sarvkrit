@@ -117,6 +117,77 @@ final class KeepAwakeTurnOffTests: XCTestCase {
                       "launch must not fire an unexplained password dialog — that is what the stranded banner is for")
     }
 
+    // MARK: - Launch
+
+    /// `AppState` is created while SwiftUI is working out the app's first scene, and it activates
+    /// every enabled feature on the spot. The password dialog runs the main run loop, so asking
+    /// from there re-entered SwiftUI and aborted the app: 1.3.1 crashed at every launch with the
+    /// lid-closed option saved on.
+    func testLaunchingWithLidClosedOnAsksOnlyAfterLaunchReturns() {
+        let spy = PrivilegedSpy()
+        let state = launchWithLidClosedSaved(spy)
+
+        XCTAssertTrue(spy.scripts.isEmpty, "creating AppState must not run the password dialog")
+
+        runMainLoopOnce()
+        XCTAssertEqual(spy.scripts.count, 1, "the lid-closed option still has to be applied, once")
+        XCTAssertTrue(spy.disabledSleep)
+        // Not `weSetFlagKey`: the spy sets no real flag, so the check that follows may already have
+        // read this Mac's own setting and given up the claim.
+        withExtendedLifetime(state) {}
+    }
+
+    func testCancellingThePasswordAtLaunchTurnsTheOptionOff() {
+        let spy = PrivilegedSpy()
+        spy.succeeds = false
+        let state = launchWithLidClosedSaved(spy)
+
+        runMainLoopOnce()
+
+        XCTAssertEqual(spy.scripts.count, 1)
+        XCTAssertFalse(defaults.bool(forKey: KeepAwakeFeature.lidClosedKey))
+        XCTAssertFalse(defaults.bool(forKey: KeepAwakeFeature.weSetFlagKey))
+        withExtendedLifetime(state) {}
+    }
+
+    func testTurningKeepAwakeOffBeforeTheQuestionIsAskedCancelsIt() {
+        let spy = PrivilegedSpy()
+        defaults.set(true, forKey: KeepAwakeFeature.lidClosedKey)
+        let feature = makeFeature(spy)
+
+        feature.activate()
+        feature.deactivate()
+        runMainLoopOnce()
+
+        XCTAssertTrue(spy.scripts.isEmpty, "nothing left to ask a password for")
+    }
+
+    func testSwitchingOffAndOnAgainStillAsksOnce() {
+        let spy = PrivilegedSpy()
+        defaults.set(true, forKey: KeepAwakeFeature.lidClosedKey)
+        let feature = makeFeature(spy)
+
+        feature.activate()
+        feature.deactivate()
+        feature.activate()
+        runMainLoopOnce()
+
+        XCTAssertEqual(spy.scripts.count, 1, "one password dialog, not one per switch")
+    }
+
+    private func launchWithLidClosedSaved(_ spy: PrivilegedSpy) -> AppState {
+        defaults.set(true, forKey: KeepAwakeFeature.lidClosedKey)
+        let store = FeatureStore(defaults: defaults)
+        let feature = makeFeature(spy)
+        store.setEnabled(feature.id, true)
+        return AppState(
+            features: [feature], store: store, permissions: PermissionsManager(), defaults: defaults)
+    }
+
+    private func runMainLoopOnce() {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    }
+
     func testADeclinedPromptKeepsOwnershipSoTheBannerStillCatchesIt() {
         let spy = PrivilegedSpy()
         let feature = makeRunningWithLidClosed(spy)
