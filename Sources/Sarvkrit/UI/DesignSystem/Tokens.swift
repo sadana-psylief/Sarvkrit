@@ -165,9 +165,9 @@ enum Theme {
         /// row height or a colour, where 0.15s is right.
         static let panelResizeDuration: TimeInterval = 0.25
 
-        /// The notch opening. A spring, because it starts from wherever a half-finished close left
-        /// it, and critically damped, because a bounce on something this small reads as a glitch.
-        static let rimOpen: Animation = .spring(response: 0.35, dampingFraction: 1)
+        /// The notch opening. The same curve as closing rather than a spring: measured frame by frame, the
+        /// spring moved in uneven steps, up to three times as far in one as in the next.
+        static let rimOpen: Animation = .easeOut(duration: 0.3)
         /// Quicker than opening: by now the user has finished with it.
         static let rimCloseDuration: TimeInterval = 0.22
         static let rimClose: Animation = .easeOut(duration: rimCloseDuration)
