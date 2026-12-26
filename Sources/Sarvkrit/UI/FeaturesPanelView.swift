@@ -8,7 +8,8 @@ struct FeaturesPanelView: View {
     @EnvironmentObject private var app: AppState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.lg) {
+        // Lazy, because every switch is a control of its own and building thirty held the page up.
+        LazyVStack(alignment: .leading, spacing: Theme.Space.lg) {
             ForEach(app.populatedCategories) { category in
                 group(category.title) {
                     ForEach(app.features(in: category), id: \.id) { feature in

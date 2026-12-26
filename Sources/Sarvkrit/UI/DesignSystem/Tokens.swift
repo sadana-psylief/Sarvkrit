@@ -165,12 +165,24 @@ enum Theme {
         /// row height or a colour, where 0.15s is right.
         static let panelResizeDuration: TimeInterval = 0.25
 
-        /// The notch opening. A spring, because it starts from wherever a half-finished close left
-        /// it, and critically damped, because a bounce on something this small reads as a glitch.
-        static let rimOpen: Animation = .spring(response: 0.35, dampingFraction: 1)
+        /// The notch opening. The same curve as closing rather than a spring: measured frame by frame, the
+        /// spring moved in uneven steps, up to three times as far in one as in the next.
+        static let rimOpen: Animation = .easeOut(duration: 0.3)
         /// Quicker than opening: by now the user has finished with it.
         static let rimCloseDuration: TimeInterval = 0.22
         static let rimClose: Animation = .easeOut(duration: rimCloseDuration)
+        /// The black behind the line going, once the notch has closed.
+        static let rimVanishDuration: TimeInterval = 0.1
+        /// How long after a move began its window may shrink. A move starts a frame or two late, and a
+        /// window that shrinks on the dot cuts off the end of it.
+        static let windowShrinkDelay: TimeInterval = rimCloseDuration + 0.06
+        /// Volume and brightness. A spring keeps its speed when the next press of a held key interrupts
+        /// it, where a curve would stop and start.
+        static let level: Animation = .spring(response: 0.2, dampingFraction: 1)
+
+        static func rimVanish(reduceMotion: Bool) -> Animation {
+            .easeOut(duration: rimVanishDuration).delay(reduceMotion ? 0 : rimCloseDuration)
+        }
 
         /// Pure, so the Reduce Motion contract is unit-testable rather than only observable by eye.
         static func resolved(reduceMotion: Bool) -> Animation? {

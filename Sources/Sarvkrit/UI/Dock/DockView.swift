@@ -13,17 +13,26 @@ struct DockView: View {
 
     var body: some View {
         ZStack(alignment: profile.edge.alignment) {
-            if feature.isCollapsed && profile.autoHide {
+            if isHidden {
                 // The same line as the notch's: quiet, and marigold while something in here is running.
                 Capsule()
                     .fill(isBusy ? Theme.Palette.live : Theme.Palette.inkQuiet)
                     .frame(width: profile.edge.isVertical ? DockMetrics.lineThickness : nil,
                            height: profile.edge.isVertical ? nil : DockMetrics.lineThickness)
+                    // In the middle of its own strip along the edge, whatever size the window is.
+                    .frame(width: profile.edge.isVertical ? DockMetrics.lineWindow : nil,
+                           height: profile.edge.isVertical ? nil : DockMetrics.lineWindow)
+                    .transition(.opacity)
             } else {
-                DockBarBackground(profile: profile, wallpaperURL: wallpaperURL)
-                items.padding(DockMetrics.padding)
+                ZStack {
+                    DockBarBackground(profile: profile, wallpaperURL: wallpaperURL)
+                    items.padding(DockMetrics.padding)
+                }
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(profile.edge.towardsEdge)))
             }
         }
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: profile.edge.alignment)
+        .animation(isHidden ? Theme.Motion.rimClose : Theme.Motion.rimOpen, value: isHidden)
         .contentShape(Rectangle())
         .environment(\.colorScheme, .dark)
         .tint(Theme.Palette.live)
@@ -66,6 +75,8 @@ struct DockView: View {
             activate(id)
         }
     }
+
+    private var isHidden: Bool { feature.isCollapsed && profile.autoHide }
 
     private var isBusy: Bool {
         feature.isRecording || profile.items.contains {
@@ -231,6 +242,17 @@ struct DockView: View {
 }
 
 private extension DockEdge {
+    /// A short way towards the edge of the screen: where the bar comes from and goes back to.
+    var towardsEdge: CGSize {
+        let distance = Theme.Space.lg
+        switch self {
+        case .bottom: return CGSize(width: 0, height: distance)
+        case .top: return CGSize(width: 0, height: -distance)
+        case .left: return CGSize(width: -distance, height: 0)
+        case .right: return CGSize(width: distance, height: 0)
+        }
+    }
+
     var alignment: Alignment {
         switch self {
         case .bottom: return .bottom

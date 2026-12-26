@@ -140,7 +140,10 @@ final class NotchPriorityTests: XCTestCase {
 
     func testTheLineRedrawsOnlyAsOftenAsItMoves() {
         XCTAssertEqual(hour.tick(along: 250), 7.2, accuracy: 0.001)
-        XCTAssertEqual(NotchPriority.Countdown(endsAt: Date(), total: 60).tick(along: 250), 1)
+        // A short one moves faster, and once a second it would be seen to jump.
+        XCTAssertEqual(NotchPriority.Countdown(endsAt: Date(), total: 20).tick(along: 250), 0.04, accuracy: 0.001)
+        // No more often than a display can show.
+        XCTAssertEqual(NotchPriority.Countdown(endsAt: Date(), total: 1).tick(along: 250), 1 / 60, accuracy: 0.001)
     }
 
     func testTimeLeftReadsNaturally() {

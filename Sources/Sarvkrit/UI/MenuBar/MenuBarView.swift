@@ -60,9 +60,8 @@ struct MenuBarView: View {
                 MenuHome(sources: sources, actions: actions, panels: panels) { page = $0 }
             }
         }
-        // Only what arrives fades. Two pages at once would make the panel as tall as both.
-        .transition(.asymmetric(insertion: .opacity, removal: .identity))
-        .standardMotion(value: page)
+        // The page changes at once and the panel moves to fit it. A fade here showed both pages on top of
+        // each other: the old one stays, at full strength, until the new one has finished arriving.
         .padding(.horizontal, Theme.Space.sm)
         .padding(.vertical, Theme.Space.lg)
         .frame(width: Theme.Size.dropdownWidth)

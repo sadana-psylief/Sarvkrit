@@ -67,7 +67,9 @@ struct MenuPanelFrame<Content: View>: View {
         content
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self, of: \.size.height, action: onHeight)
-            .frame(maxHeight: .infinity, alignment: .top)
+            // Never taller than the window, which is still catching up when a page is taller than the last.
+            // With no minimum this would be as tall as the page, and its corners cut off.
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
             .background(Theme.Palette.paper)
             .clipShape(Self.outline)
             .overlay(Self.outline.strokeBorder(Theme.Palette.hairline))

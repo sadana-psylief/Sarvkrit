@@ -19,8 +19,40 @@ struct NotchView: View {
     @ObservedObject var model: NotchViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var cutout: CGSize { model.geometry.cutout.size }
-    private var isOpen: Bool { model.presentation.ledge != nil }
+    var body: some View {
+        NotchBody(height: model.ledgeHeight, ledgeHeight: model.ledgeHeight, presentation: model.presentation,
+                  geometry: model.geometry, reduceMotion: reduceMotion)
+            .animation(shapeAnimation, value: model.ledgeHeight)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private var shapeAnimation: Animation? {
+        if reduceMotion { return nil }
+        return model.presentation.ledge != nil ? Theme.Motion.rimOpen : Theme.Motion.rimClose
+    }
+}
+
+/// Everything around the notch, at one moment of a move.
+///
+/// Animates the height itself rather than leaving each part to animate its own frame. A line or a row
+/// that arrives half-way has no frame to start from, so it would appear where the notch is going to be
+/// and wait there for it.
+private struct NotchBody: View, Animatable {
+    /// How far the ledge is down right now.
+    var height: CGFloat
+    /// How far down it is going.
+    let ledgeHeight: CGFloat
+    let presentation: NotchPriority.Presentation
+    let geometry: NotchGeometry
+    let reduceMotion: Bool
+
+    var animatableData: CGFloat {
+        get { height }
+        set { height = newValue }
+    }
+
+    private var cutout: CGSize { geometry.cutout.size }
+    private var isEmpty: Bool { presentation == .nothing }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -28,14 +60,13 @@ struct NotchView: View {
             // differently from ours, and this hides the sliver of wallpaper between the two.
             RimShape()
                 .fill(.black)
-                .opacity(model.presentation == .nothing ? 0 : 1)
+                .opacity(isEmpty ? 0 : 1)
+                // Solid for as long as it moves, like the housing it comes out of. It goes once it is back.
+                .animation(isEmpty ? Theme.Motion.rimVanish(reduceMotion: reduceMotion) : nil, value: isEmpty)
             ledge
             line.allowsHitTesting(false)
         }
-        .frame(width: cutout.width, height: cutout.height + model.ledgeHeight)
-        .animation(shapeAnimation, value: model.ledgeHeight)
-        .animation(.easeOut(duration: Theme.Motion.rimCloseDuration), value: model.presentation == .nothing)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(width: cutout.width, height: cutout.height + max(0, height))
     }
 
     private func levelColor(_ level: NotchPriority.Level) -> Color {
@@ -43,49 +74,53 @@ struct NotchView: View {
         return level.kind == .brightness ? Theme.Palette.daylight : Theme.Palette.live
     }
 
-    private var shapeAnimation: Animation? {
-        if reduceMotion { return nil }
-        return isOpen ? Theme.Motion.rimOpen : Theme.Motion.rimClose
+    /// Laid out at its full height from the start and uncovered as the notch opens.
+    private var ledge: some View {
+        ZStack(alignment: .top) {
+            if let ledge = presentation.ledge {
+                NotchLedge(ledge: ledge)
+                    .frame(width: cutout.width, height: ledgeHeight)
+                    .padding(.top, cutout.height)
+                    // One kind of row crosses into another. Within a kind only what changed does.
+                    .id(ledge.kind)
+                    .transition(.asymmetric(
+                        insertion: .opacity.animation(.easeOut(duration: 0.16).delay(0.05)),
+                        removal: .opacity.animation(.easeOut(duration: 0.1))))
+            }
+        }
+        .frame(width: cutout.width, height: cutout.height + max(0, height), alignment: .top)
+        .clipShape(RimShape())
     }
 
-    @ViewBuilder private var ledge: some View {
-        if let ledge = model.presentation.ledge {
-            NotchLedge(ledge: ledge)
-                .frame(width: cutout.width, height: model.ledgeHeight)
-                .padding(.top, cutout.height)
-                // Arrives after the shape has made room, leaves before it closes.
-                .transition(.asymmetric(
-                    insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.12)),
-                    removal: .opacity.animation(.easeOut(duration: 0.08))))
-        }
-    }
+    /// Of its own, because the line can change while the height does not.
+    private static let lineChange = AnyTransition.opacity.animation(.easeOut(duration: 0.12))
 
     @ViewBuilder private var line: some View {
-        switch model.presentation.line {
+        switch presentation.line {
         case .recording(isPaused: true):
             RimLine(fraction: 1, color: Theme.Palette.inkQuiet)
-                .transition(.opacity)
+                .transition(Self.lineChange)
         case .recording(isPaused: false):
             BreathingLine(isBreathing: !reduceMotion)
                 .outsideTheNotch()
-                .transition(.opacity)
+                .transition(Self.lineChange)
         case .countdown(let countdown):
-            TimelineView(.periodic(from: .now, by: countdown.tick(along: model.geometry.lineLength))) { context in
+            TimelineView(.periodic(from: .now, by: countdown.tick(along: geometry.lineLength))) { context in
                 RimLine(fraction: countdown.fraction(at: context.date), color: Theme.Palette.live,
                         showsTrack: true)
             }
-            .transition(.opacity)
+            .transition(Self.lineChange)
         case .drop(let isOver):
             RimLine(fraction: 1, color: Theme.Palette.live)
                 .opacity(isOver ? 1 : 0.5)
-                .transition(.opacity)
+                .transition(Self.lineChange)
         case .warning:
             RimLine(fraction: 1, color: Theme.Palette.alert)
-                .transition(.opacity)
+                .transition(Self.lineChange)
         case .level(let level):
             RimLine(fraction: level.value, color: levelColor(level), showsTrack: true)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: level)
-                .transition(.opacity)
+                .animation(reduceMotion ? nil : Theme.Motion.level, value: level)
+                .transition(Self.lineChange)
         case nil:
             EmptyView()
         }

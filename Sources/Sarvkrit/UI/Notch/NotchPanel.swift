@@ -67,8 +67,8 @@ final class NotchPanel: NSPanel {
         guard animated, model.presentation != .nothing else { return orderOut(nil) }
         model.show(.nothing, ledgeHeight: 0)
         ignoresMouseEvents = true
-        // Held by the closure until the line has faded.
-        DispatchQueue.main.asyncAfter(deadline: .now() + Theme.Motion.rimCloseDuration) {
+        // Held by the closure until it is back in the notch and gone.
+        DispatchQueue.main.asyncAfter(deadline: .now() + Theme.Motion.windowShrinkDelay + Theme.Motion.rimVanishDuration) {
             self.orderOut(nil)
         }
     }
@@ -83,7 +83,7 @@ final class NotchPanel: NSPanel {
         guard target.height < frame.height else { return setFrame(target, display: true) }
         let work = DispatchWorkItem { [weak self] in self?.setFrame(target, display: true) }
         shrink = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Theme.Motion.rimCloseDuration, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Theme.Motion.windowShrinkDelay, execute: work)
     }
 }
 
